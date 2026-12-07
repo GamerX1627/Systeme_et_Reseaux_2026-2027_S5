@@ -1,0 +1,4 @@
+data/
+*.aux
+*.log
+*.out
