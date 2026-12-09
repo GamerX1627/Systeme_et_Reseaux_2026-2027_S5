@@ -37,17 +37,18 @@ chmod +x runvote cmd/*.sh tests/jeu_de_test.sh
 ./runvote
 ```
 
-Par défaut, les données sont stockées dans `~/.vote-sr1`. Pour utiliser un
-répertoire **commun à plusieurs utilisateurs** (comme prévu au cahier des
-charges), on crée un dépôt partagé et on l'indique par la variable
-d'environnement `VOTE_HOME` :
+Par défaut, les données sont stockées dans le sous-répertoire `data/` du
+projet — il est créé au premier lancement et ignoré par git, ce qui rend la
+remise à zéro immédiate (`rm -rf data`). Pour utiliser un répertoire **commun à
+plusieurs utilisateurs** (comme prévu au cahier des charges), on crée un dépôt
+partagé et on l'indique par la variable d'environnement `VOTE_HOME` :
 
 ```sh
 sudo mkdir -p /srv/vote
 sudo chgrp voteurs /srv/vote
 sudo chmod 2775 /srv/vote          # setgid : les fichiers héritent du groupe
 
-export VOTE_HOME=/srv/vote         # à mettre dans ~/.bashrc
+export VOTE_HOME=/srv/vote         # à mettre dans ~/.bashrc : surcharge data/
 ./runvote
 ```
 

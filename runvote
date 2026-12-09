@@ -20,12 +20,6 @@ vote_init
 # -----------------------------------------------------------------------------
 # Outils d'affichage
 # -----------------------------------------------------------------------------
-banniere() {
-    msg ""
-    msg "${C_B}  Système de vote à distance${C_0} ${C_D}— Projet Systèmes et Réseaux I${C_0}"
-    msg "${C_D}  dépôt : $VOTE_HOME — utilisateur : $VOTER${C_0}"
-}
-
 # Affiche une entrée du menu, alignée sur la largeur du numéro.
 _entree() { # $1 numéro, $2 libellé
     printf '   %s%2s)%s %s\n' "$C_C" "$1" "$C_0" "$2"
@@ -58,6 +52,9 @@ aide() {
     msg ""
     msg "${C_D}  Un vote se désigne par son identifiant numérique ou par son nom.${C_0}"
     msg "${C_D}  Une période s'écrit JJ/MM/AAAA-JJ/MM/AAAA.${C_0}"
+    msg ""
+    msg "${C_D}  dépôt : $VOTE_HOME${C_0}"
+    msg "${C_D}  utilisateur : $VOTER${C_0}"
     msg ""
 }
 
@@ -251,7 +248,6 @@ afficher_menu() {
 }
 
 menu() {
-    banniere
     while :; do
         afficher_menu
         printf '  %schoix>%s ' "$C_B" "$C_0"
@@ -339,7 +335,6 @@ trap 'printf "\n"' INT
 case ${1:-} in
     -s | --shell | --commandes)
         # accès direct à l'invite, sans passer par le menu
-        banniere
         boucle_commandes
         ;;
     -h | --help)

@@ -20,9 +20,11 @@
 # 1. Configuration
 # -----------------------------------------------------------------------------
 # Le dépôt est un répertoire commun accessible en écriture à un groupe
-# d'utilisateurs (voir README : chgrp + chmod g+rws). Son emplacement peut être
-# imposé par la variable d'environnement VOTE_HOME.
-VOTE_HOME=${VOTE_HOME:-$HOME/.vote-sr1}
+# d'utilisateurs (voir README : chgrp + chmod g+rws). Par défaut il s'agit du
+# sous-répertoire data/ du projet (ignoré par git) ; la variable d'environnement
+# VOTE_HOME permet d'en désigner un autre, par exemple un dépôt partagé.
+PROJECT_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+VOTE_HOME=${VOTE_HOME:-$PROJECT_ROOT/data}
 INDEX=$VOTE_HOME/index          # (id;nom) : source de vérité des noms
 NEXTID_FILE=$VOTE_HOME/next_id  # prochain identifiant à distribuer
 LOGFILE=$VOTE_HOME/log          # (date;user;cmd;vote)
