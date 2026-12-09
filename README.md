@@ -145,7 +145,8 @@ cmd/editvote.sh      modification sans réponse
 cmd/rmvote.sh        suppression
 cmd/statvote.sh      PDF de statistiques d'un vote ou d'un auteur
 cmd/sysvote.sh       PDF de statistiques générales
-tests/jeu_de_test.sh jeu de tests automatique (91 vérifications)
+tests/jeu_de_test.sh jeu de tests automatique (97 vérifications)
+tests/demo_multi.sh  scénario de démonstration multi-votants
 ```
 
 Chaque commande est un processus indépendant qui charge `lib.sh`, prend le
@@ -223,7 +224,42 @@ concurrence (8 réponses simultanées, 5 créations simultanées) et l'interface
 
 Les tests écrivent dans `.test/` et ne touchent pas aux données réelles.
 
-## 9. Limites connues
+## 9. Démonstration : plusieurs votants
+
+L'identité d'un votant est `$USER`. Pour faire voter plusieurs personnes sur
+une même machine (démonstration en salle), on change cette variable le temps
+d'une commande :
+
+```sh
+USER=alice ./cmd/repvote.sh 1 1
+USER=bob   ./cmd/repvote.sh 1 2
+USER=alice ./cmd/repvote.sh 1 3        # refusé : a déjà répondu
+USER=alice ./cmd/repvote.sh -m 1 3     # accepté : modification
+```
+
+Chaque votant peut aussi lancer l'interface complète avec son identité :
+
+```sh
+USER=alice ./runvote
+```
+
+`$USER` n'est qu'une convention d'identité, pas une authentification : elle
+peut être changée par l'utilisateur. C'est la limite assumée au pré-rapport ;
+pour un vrai partage, on utilise un dépôt commun de groupe (section 2) où
+chaque personne a son compte Unix.
+
+Le scénario complet est automatisé :
+
+```sh
+tests/demo_multi.sh            # 5 votants, résultats, refus du double vote,
+                               # modification, PDF de statistiques
+tests/demo_multi.sh -n 12      # avec 12 votants
+```
+
+Il travaille dans un dépôt jetable (`.test/demo-multi`) et ne touche pas à
+`data/`.
+
+## 10. Limites connues
 
 * L'identité repose sur `$USER` : la variable peut être modifiée, et les
   fichiers du groupe sont modifiables à la main. Une authentification réelle

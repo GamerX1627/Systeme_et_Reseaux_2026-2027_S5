@@ -379,6 +379,18 @@ CODE=$?
 contient "runvote signale une commande inconnue" "commande inconnue"
 
 # =============================================================================
+titre "12. Démonstration multi-votants"
+# =============================================================================
+SORTIE=$("$ROOT/tests/demo_multi.sh" -n 3 2>&1)
+CODE=$?
+reussite "le scénario de démo se déroule sans erreur"
+contient "la démo crée son vote" "créé"
+contient "la démo fait voter plusieurs personnes" "votant"
+contient "la démo montre le refus du double vote" "déjà répondu"
+contient "la démo produit un PDF" "PDF généré"
+contient "la démo se termine" "Scénario terminé"
+
+# =============================================================================
 #  Bilan
 # =============================================================================
 printf '\n%s%s%s\n' "$B" "────────────────────────────────────────" "$N"
