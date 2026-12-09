@@ -1,0 +1,119 @@
+#!/bin/bash
+# =============================================================================
+#  runvote - interface en mode texte du système de vote à distance
+#  Projet Système et Réseaux I - L3 Informatique - 2026-2027
+#
+#  Lance une boucle de lecture de commandes (invite « vote> »). Chaque ligne est
+#  découpée en mots ; le premier mot désigne la commande, les suivants lui sont
+#  transmis. La commande s'exécute dans un processus fils, puis l'invite revient,
+#  jusqu'à « quit ».
+# =============================================================================
+
+set -u
+SELF_DIR=$(cd "$(dirname "$0")" && pwd)
+. "$SELF_DIR/lib.sh"
+
+vote_init
+
+COMMANDES="newvote closevote rmvote editvote catvote repvote lsvote resultvote statvote sysvote"
+
+# -----------------------------------------------------------------------------
+# Aide
+# -----------------------------------------------------------------------------
+banniere() {
+    msg ""
+    msg "${C_B}  Système de vote à distance${C_0} ${C_D}— Projet Systèmes et Réseaux I${C_0}"
+    msg "${C_D}  dépôt : $VOTE_HOME — utilisateur : $VOTER${C_0}"
+    msg ""
+}
+
+# Affiche une ligne d'aide alignée. La largeur est calculée sur le nom seul,
+# sinon les codes couleur fausseraient l'alignement.
+_ligne_aide() { # $1 commande, $2 description
+    local pad=$((30 - ${#1}))
+    [ "$pad" -lt 1 ] && pad=1
+    printf '  %s%s%s%*s %s\n' "$C_C" "$1" "$C_0" "$pad" "" "$2"
+}
+
+aide() {
+    msg "${C_B}Commandes disponibles${C_0}"
+    msg ""
+    _ligne_aide "newvote"                   "créer un vote (question, propositions, type, date de fin)"
+    _ligne_aide "catvote <id|nom>"          "afficher la question et les propositions"
+    _ligne_aide "repvote [-m] <id|nom> <choix>" "participer ; -m modifie sa réponse"
+    _ligne_aide "resultvote <id|nom>"       "résultats courants (histogramme)"
+    _ligne_aide "lsvote <utilisateur|motif>" "votes d'un auteur, ou dont le nom/la question contient le motif"
+    _ligne_aide "closevote <id|nom>"        "clore un vote avant sa date de fin (auteur)"
+    _ligne_aide "editvote <id|nom>"         "modifier un vote sans réponse (auteur)"
+    _ligne_aide "rmvote <id|nom>"           "supprimer un vote (auteur, avec confirmation)"
+    _ligne_aide "statvote <id|utilisateur> [période]" "statistiques d'un vote ou d'un auteur (PDF)"
+    _ligne_aide "sysvote [période]"         "statistiques générales du système (PDF)"
+    msg ""
+    _ligne_aide "aide"                      "cette liste"
+    _ligne_aide "quit"                      "quitter"
+    msg ""
+    msg "${C_D}  Un vote se désigne par son identifiant numérique ou par son nom.${C_0}"
+    msg "${C_D}  Une période s'écrit JJ/MM/AAAA-JJ/MM/AAAA.${C_0}"
+    msg ""
+}
+
+# -----------------------------------------------------------------------------
+# Boucle principale
+# -----------------------------------------------------------------------------
+banniere
+
+# À l'invite, Ctrl-C efface la ligne en cours et rend la main sans quitter.
+trap 'printf "\n"' INT
+
+while :; do
+    printf '%s%s%s ' "$C_B" "vote>" "$C_0"
+    if ! IFS= read -r ligne; then
+        # fin de l'entrée standard (Ctrl-D) : sortie propre
+        printf '\n'
+        break
+    fi
+
+    # découpage en mots sans interprétation des globs ni des quotes
+    mots=()
+    IFS=$' \t' read -r -a mots <<<"$ligne"
+    [ ${#mots[@]} -eq 0 ] && continue
+
+    cmd=${mots[0]}
+    args=("${mots[@]:1}")
+
+    case $cmd in
+        quit | exit | q | quitter)
+            msg "${C_D}à bientôt.${C_0}"
+            break
+            ;;
+        aide | help | '?' | -h | --help)
+            aide
+            continue
+            ;;
+        \#*)
+            continue   # ligne de commentaire
+            ;;
+        newvote | closevote | rmvote | editvote | catvote | repvote | lsvote | resultvote | statvote | sysvote)
+            ;;
+        *)
+            err "commande inconnue : « $cmd » (tapez « aide »)"
+            continue
+            ;;
+    esac
+
+    if [ ! -x "$SELF_DIR/cmd/$cmd.sh" ]; then
+        err "commande non installée : cmd/$cmd.sh"
+        continue
+    fi
+
+    # Pendant l'exécution de la commande, le père ignore SIGINT : le Ctrl-C est
+    # traité par le fils (nettoyage puis sortie), et l'application survit.
+    trap '' INT
+    "$SELF_DIR/cmd/$cmd.sh" "${args[@]+"${args[@]}"}"
+    rc=$?
+    trap 'printf "\n"' INT
+
+    [ "$rc" -eq 130 ] && msg "${C_D}(commande interrompue)${C_0}"
+done
+
+exit 0

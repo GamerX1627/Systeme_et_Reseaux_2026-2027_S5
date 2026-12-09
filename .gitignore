@@ -2,3 +2,6 @@ data/
 *.aux
 *.log
 *.out
+.test/
+rapports/
+*.pdf
