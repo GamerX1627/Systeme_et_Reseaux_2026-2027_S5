@@ -39,6 +39,9 @@ etat=$(vote_etat "$VOTE_DIR")
 nvotants=$(nb_votants "$VOTE_DIR")
 mapfile -t props <"$VOTE_DIR/propositions"
 
+# réponse déjà enregistrée par cet utilisateur, s'il y en a une
+ma_reponse=$(awk -F';' -v u="$VOTER" '$1 == u { print $2; exit }' "$VOTE_DIR/reponses" 2>/dev/null)
+
 unlock
 
 journal catvote "$VOTE_ID"
@@ -61,5 +64,23 @@ for p in "${props[@]}"; do
     i=$((i + 1))
 done
 msg ""
+
+# Rappel de la réponse de l'utilisateur : indispensable avant « repvote -m »,
+# et explicite lorsqu'il tente de revoter sans -m.
+if [ -n "$ma_reponse" ]; then
+    printf '   %svotre réponse :%s ' "$C_J" "$C_0"
+    premier=1
+    for c in ${ma_reponse//,/ }; do
+        libelle=$(sed -n "${c}p" "$VOTE_DIR/propositions")
+        if [ "$premier" = 1 ]; then
+            printf '%d) %s' "$c" "$libelle"
+            premier=0
+        else
+            printf ', %d) %s' "$c" "$libelle"
+        fi
+    done
+    printf '\n'
+    msg ""
+fi
 
 exit 0

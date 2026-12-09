@@ -76,8 +76,20 @@ action, la commande correspondante s'exécute, puis le menu revient.
   1  Langages                    ouvert      3
 
   Vote (numéro ou nom, vide pour annuler) : 1
+
+  Vote n°1 — Langages
+    auteur    : grey_duke
+    ...
+    1) Shell
+    2) Awk
+    3) Python
+
   Choix (numéros, séparés par des espaces) : 1 2
 ```
+
+Le contenu du vote est affiché **avant** la saisie des numéros, et
+`catvote` rappelle la réponse déjà enregistrée (« votre réponse : 2) Awk »),
+ce qui évite de voter à l'aveugle et rend « modifier ma réponse » explicite.
 
 L'entrée **12** bascule dans l'invite `vote>` : chaque ligne y est une commande,
 avec arguments (`newvote`, `catvote 1`, `repvote -m 1 2`, …). `menu` ramène au
@@ -132,7 +144,7 @@ cmd/editvote.sh      modification sans réponse
 cmd/rmvote.sh        suppression
 cmd/statvote.sh      PDF de statistiques d'un vote ou d'un auteur
 cmd/sysvote.sh       PDF de statistiques générales
-tests/jeu_de_test.sh jeu de tests automatique (88 vérifications)
+tests/jeu_de_test.sh jeu de tests automatique (91 vérifications)
 ```
 
 Chaque commande est un processus indépendant qui charge `lib.sh`, prend le

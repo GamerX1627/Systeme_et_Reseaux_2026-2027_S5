@@ -359,6 +359,15 @@ CODE=$?
 reussite "une action du menu s'exécute (lsvote)"
 contient "l'action du menu produit sa sortie" "aucun vote"
 
+# répondre depuis le menu : les propositions doivent être affichées avant la
+# saisie des numéros (sinon on choisit à l'aveugle)
+idp=$(awk -F';' '$2 == "Parallele2" { print $1 }' "$VOTE_HOME/index")
+SORTIE=$(printf "3\n$idp\n1\nq\n" | "$ROOT/runvote" 2>&1)
+CODE=$?
+reussite "répondre à un vote depuis le menu"
+contient "les propositions sont affichées avant la saisie" "1) A"
+contient "la réponse est enregistrée" "Réponse enregistrée"
+
 SORTIE=$(printf 'aide\nquit\n' | "$ROOT/runvote" -s 2>&1)
 CODE=$?
 reussite "runvote -s démarre en ligne de commande et se termine sur quit"

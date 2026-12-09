@@ -145,11 +145,23 @@ m_repvote() { # $1 = "-m" pour modifier une réponse
     local mode=${1:-} choix
     choisir_vote || return 0
 
+    # On affiche le vote (question, propositions numérotées, réponse déjà
+    # enregistrée) avant de demander les numéros : on ne peut pas choisir ce
+    # qu'on ne voit pas. Une référence invalide ramène au menu.
+    executer "$SELF_DIR/cmd/catvote.sh" "$VOTE_REF" || return 0
+
     if [ "$mode" = "-m" ]; then
         lire "  Nouveaux choix (numéros, séparés par des espaces) : " choix || return 1
     else
         lire "  Choix (numéros, séparés par des espaces) : " choix || return 1
     fi
+
+    # tolérance : « 1,2 » est accepté comme « 1 2 »
+    choix=${choix//,/ }
+    choix=$(printf '%s' "$choix" | tr -s ' ' ' ')
+    choix=${choix# }
+    choix=${choix% }
+
     if [ -z "$choix" ]; then
         msg "${C_D}  annulé.${C_0}"
         return 0
