@@ -35,6 +35,12 @@ PDFDIR=$VOTE_HOME/rapports      # documents PDF produits par statvote/sysvote
 # raisonnable si la variable n'est pas définie (cron, script de test...).
 VOTER=${USER:-$(id -un 2>/dev/null || echo inconnu)}
 
+# Les fichiers créés (meta, reponses, journal, verrou) doivent rester
+# modifiables par le groupe : sans umask 002, un fichier serait créé en 644 et
+# les autres membres du groupe ne pourraient plus écrire dedans (un votant ne
+# pourrait pas répondre à un vote créé par quelqu'un d'autre).
+umask 0002
+
 # -----------------------------------------------------------------------------
 # 2. Messages et couleurs
 # -----------------------------------------------------------------------------
