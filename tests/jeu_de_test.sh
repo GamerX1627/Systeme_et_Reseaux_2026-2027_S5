@@ -341,15 +341,31 @@ mauvaises=$(awk -F';' 'NF != 4' "$VOTE_HOME/log" | wc -l)
 egal "chaque ligne du journal a quatre champs" "0" "$mauvaises"
 
 # =============================================================================
-titre "11. Interface (runvote)"
+titre "11. Interface (runvote : menu et ligne de commande)"
 # =============================================================================
-SORTIE=$(printf 'aide\nquit\n' | "$ROOT/runvote" 2>&1)
+SORTIE=$(printf 'q\n' | "$ROOT/runvote" 2>&1)
 CODE=$?
-reussite "runvote démarre et se termine sur quit"
-contient "runvote affiche l'invite" "vote>"
-contient "runvote liste les commandes" "newvote"
+reussite "runvote démarre et se termine sur q"
+contient "le menu est affiché" "Que voulez-vous faire"
+contient "le menu propose de créer un vote" "Créer un vote"
+contient "le menu propose les statistiques" "Statistiques"
 
-SORTIE=$(printf 'commande_inconnue\nquit\n' | "$ROOT/runvote" 2>&1)
+SORTIE=$(printf '99\nq\n' | "$ROOT/runvote" 2>&1)
+CODE=$?
+contient "un choix hors menu est refusé" "choix invalide"
+
+SORTIE=$(printf '6\nzzzz\nq\n' | "$ROOT/runvote" 2>&1)
+CODE=$?
+reussite "une action du menu s'exécute (lsvote)"
+contient "l'action du menu produit sa sortie" "aucun vote"
+
+SORTIE=$(printf 'aide\nquit\n' | "$ROOT/runvote" -s 2>&1)
+CODE=$?
+reussite "runvote -s démarre en ligne de commande et se termine sur quit"
+contient "l'invite vote> est affichée" "vote>"
+contient "l'aide liste les commandes" "newvote"
+
+SORTIE=$(printf 'commande_inconnue\nquit\n' | "$ROOT/runvote" -s 2>&1)
 CODE=$?
 contient "runvote signale une commande inconnue" "commande inconnue"
 

@@ -1,12 +1,14 @@
 #!/bin/bash
 # =============================================================================
-#  runvote - interface en mode texte du système de vote à distance
+#  runvote - interface du système de vote à distance
 #  Projet Système et Réseaux I - L3 Informatique - 2026-2027
 #
-#  Lance une boucle de lecture de commandes (invite « vote> »). Chaque ligne est
-#  découpée en mots ; le premier mot désigne la commande, les suivants lui sont
-#  transmis. La commande s'exécute dans un processus fils, puis l'invite revient,
-#  jusqu'à « quit ».
+#  Au lancement, l'application affiche un menu numéroté : le choix de
+#  l'utilisateur déclenche la commande correspondante, puis le menu revient.
+#
+#  L'invite « vote> » reste disponible (entrée 12 du menu), et directement par
+#  « runvote -s » : le premier mot de la ligne désigne la commande, les suivants
+#  lui sont transmis.
 # =============================================================================
 
 set -u
@@ -15,20 +17,21 @@ SELF_DIR=$(cd "$(dirname "$0")" && pwd)
 
 vote_init
 
-COMMANDES="newvote closevote rmvote editvote catvote repvote lsvote resultvote statvote sysvote"
-
 # -----------------------------------------------------------------------------
-# Aide
+# Outils d'affichage
 # -----------------------------------------------------------------------------
 banniere() {
     msg ""
     msg "${C_B}  Système de vote à distance${C_0} ${C_D}— Projet Systèmes et Réseaux I${C_0}"
     msg "${C_D}  dépôt : $VOTE_HOME — utilisateur : $VOTER${C_0}"
-    msg ""
 }
 
-# Affiche une ligne d'aide alignée. La largeur est calculée sur le nom seul,
-# sinon les codes couleur fausseraient l'alignement.
+# Affiche une entrée du menu, alignée sur la largeur du numéro.
+_entree() { # $1 numéro, $2 libellé
+    printf '   %s%2s)%s %s\n' "$C_C" "$1" "$C_0" "$2"
+}
+
+# Affiche une ligne d'aide alignée (mode ligne de commande).
 _ligne_aide() { # $1 commande, $2 description
     local pad=$((30 - ${#1}))
     [ "$pad" -lt 1 ] && pad=1
@@ -38,19 +41,20 @@ _ligne_aide() { # $1 commande, $2 description
 aide() {
     msg "${C_B}Commandes disponibles${C_0}"
     msg ""
-    _ligne_aide "newvote"                   "créer un vote (question, propositions, type, date de fin)"
-    _ligne_aide "catvote <id|nom>"          "afficher la question et les propositions"
+    _ligne_aide "newvote"                       "créer un vote (question, propositions, type, date de fin)"
+    _ligne_aide "catvote <id|nom>"              "afficher la question et les propositions"
     _ligne_aide "repvote [-m] <id|nom> <choix>" "participer ; -m modifie sa réponse"
-    _ligne_aide "resultvote <id|nom>"       "résultats courants (histogramme)"
-    _ligne_aide "lsvote <utilisateur|motif>" "votes d'un auteur, ou dont le nom/la question contient le motif"
-    _ligne_aide "closevote <id|nom>"        "clore un vote avant sa date de fin (auteur)"
-    _ligne_aide "editvote <id|nom>"         "modifier un vote sans réponse (auteur)"
-    _ligne_aide "rmvote <id|nom>"           "supprimer un vote (auteur, avec confirmation)"
-    _ligne_aide "statvote <id|utilisateur> [période]" "statistiques d'un vote ou d'un auteur (PDF)"
-    _ligne_aide "sysvote [période]"         "statistiques générales du système (PDF)"
+    _ligne_aide "resultvote <id|nom>"           "résultats courants (histogramme)"
+    _ligne_aide "lsvote <utilisateur|motif>"    "votes d'un auteur, ou dont le nom/la question contient le motif"
+    _ligne_aide "closevote <id|nom>"            "clore un vote avant sa date de fin (auteur)"
+    _ligne_aide "editvote <id|nom>"             "modifier un vote sans réponse (auteur)"
+    _ligne_aide "rmvote <id|nom>"               "supprimer un vote (auteur, avec confirmation)"
+    _ligne_aide "statvote <id|nom|utilisateur> [période]" "statistiques d'un vote ou d'un auteur (PDF)"
+    _ligne_aide "sysvote [période]"             "statistiques générales du système (PDF)"
     msg ""
-    _ligne_aide "aide"                      "cette liste"
-    _ligne_aide "quit"                      "quitter"
+    _ligne_aide "aide"                          "cette liste"
+    _ligne_aide "menu"                          "revenir au menu"
+    _ligne_aide "quit"                          "quitter"
     msg ""
     msg "${C_D}  Un vote se désigne par son identifiant numérique ou par son nom.${C_0}"
     msg "${C_D}  Une période s'écrit JJ/MM/AAAA-JJ/MM/AAAA.${C_0}"
@@ -58,62 +62,291 @@ aide() {
 }
 
 # -----------------------------------------------------------------------------
-# Boucle principale
+# Saisies du menu
 # -----------------------------------------------------------------------------
-banniere
+# Les invites du menu sont écrites sur la sortie standard (contrairement à
+# celles des commandes, réservées à l'erreur standard) : la présentation reste
+# lisible à l'écran.
+lire() { # $1 invite, $2 nom de variable
+    local _rep
+    printf '%s' "$1"
+    IFS= read -r _rep || return 1
+    printf -v "$2" '%s' "$_rep"
+    return 0
+}
 
-# À l'invite, Ctrl-C efface la ligne en cours et rend la main sans quitter.
+pause() {
+    [ -t 0 ] || return 0
+    printf '%s' "${C_D}  Entrée pour revenir au menu…${C_0}"
+    IFS= read -r _ || true
+    printf '\n'
+}
+
+# Exécute une commande en laissant Ctrl-C l'interrompre sans tuer le menu.
+executer() {
+    trap '' INT
+    "$@"
+    local rc=$?
+    trap 'printf "\n"' INT
+    return $rc
+}
+
+# Liste compacte des votes, utilisée avant de demander une référence.
+lister_votes_court() {
+    local pris=0 id ids nom etat nb
+    ids=$(cut -d';' -f1 "$INDEX" 2>/dev/null | sort -n)
+    if [ -z "$ids" ]; then
+        msg "${C_D}  aucun vote pour le moment${C_0}"
+        return 0
+    fi
+    [ "$_LOCK" = 0 ] && { lock_sh; pris=1; }
+
+    printf '  %3s  %-26s  %-10s  %s\n' "#" "nom" "état" "votants"
+    for id in $ids; do
+        [ -f "$VOTE_HOME/$id/meta" ] || continue
+        nom=$(vote_name "$id")
+        etat=$(vote_etat "$VOTE_HOME/$id")
+        nb=$(nb_votants "$VOTE_HOME/$id")
+        printf '  %3s  %-26s  %-10s  %s\n' "$id" "${nom:0:26}" "$etat" "$nb"
+    done
+
+    [ "$pris" = 1 ] && unlock
+    return 0
+}
+
+# Demande la référence d'un vote ; positionne VOTE_REF. Renvoie 1 si annulé.
+choisir_vote() {
+    local ref
+    msg ""
+    lister_votes_court
+    msg ""
+    lire "  Vote (numéro ou nom, vide pour annuler) : " ref || return 1
+    if [ -z "$ref" ]; then
+        msg "${C_D}  annulé.${C_0}"
+        return 1
+    fi
+    VOTE_REF=$ref
+    return 0
+}
+
+# -----------------------------------------------------------------------------
+# Actions du menu
+# -----------------------------------------------------------------------------
+m_newvote() {
+    executer "$SELF_DIR/cmd/newvote.sh"
+}
+
+m_catvote() {
+    choisir_vote || return 0
+    executer "$SELF_DIR/cmd/catvote.sh" "$VOTE_REF"
+}
+
+m_repvote() { # $1 = "-m" pour modifier une réponse
+    local mode=${1:-} choix
+    choisir_vote || return 0
+
+    if [ "$mode" = "-m" ]; then
+        lire "  Nouveaux choix (numéros, séparés par des espaces) : " choix || return 1
+    else
+        lire "  Choix (numéros, séparés par des espaces) : " choix || return 1
+    fi
+    if [ -z "$choix" ]; then
+        msg "${C_D}  annulé.${C_0}"
+        return 0
+    fi
+
+    # on laisse le shell découper la saisie en arguments
+    # shellcheck disable=SC2086
+    executer "$SELF_DIR/cmd/repvote.sh" ${mode:+$mode} "$VOTE_REF" $choix
+}
+
+m_resultvote() {
+    choisir_vote || return 0
+    executer "$SELF_DIR/cmd/resultvote.sh" "$VOTE_REF"
+}
+
+m_lsvote() {
+    local quoi
+    msg ""
+    lire "  Utilisateur ou motif (vide = mes votes) : " quoi || return 1
+    [ -n "$quoi" ] || quoi=$VOTER
+    executer "$SELF_DIR/cmd/lsvote.sh" "$quoi"
+}
+
+m_closevote() {
+    choisir_vote || return 0
+    executer "$SELF_DIR/cmd/closevote.sh" "$VOTE_REF"
+}
+
+m_editvote() {
+    choisir_vote || return 0
+    executer "$SELF_DIR/cmd/editvote.sh" "$VOTE_REF"
+}
+
+m_rmvote() {
+    choisir_vote || return 0
+    executer "$SELF_DIR/cmd/rmvote.sh" "$VOTE_REF"
+}
+
+m_statvote() {
+    local quoi periode
+    msg ""
+    lister_votes_court
+    msg ""
+    lire "  Vote (numéro ou nom) ou utilisateur : " quoi || return 1
+    [ -n "$quoi" ] || { msg "${C_D}  annulé.${C_0}"; return 0; }
+    lire "  Période JJ/MM/AAAA-JJ/MM/AAAA (vide = tout) : " periode || return 1
+    if [ -n "$periode" ]; then
+        executer "$SELF_DIR/cmd/statvote.sh" "$quoi" "$periode"
+    else
+        executer "$SELF_DIR/cmd/statvote.sh" "$quoi"
+    fi
+}
+
+m_sysvote() {
+    local periode
+    msg ""
+    lire "  Période JJ/MM/AAAA-JJ/MM/AAAA (vide = tout) : " periode || return 1
+    if [ -n "$periode" ]; then
+        executer "$SELF_DIR/cmd/sysvote.sh" "$periode"
+    else
+        executer "$SELF_DIR/cmd/sysvote.sh"
+    fi
+}
+
+# -----------------------------------------------------------------------------
+# Menu principal
+# -----------------------------------------------------------------------------
+afficher_menu() {
+    msg ""
+    msg "${C_B}  Que voulez-vous faire ?${C_0}"
+    msg ""
+    _entree 1  "Créer un vote"
+    _entree 2  "Consulter un vote (question et propositions)"
+    _entree 3  "Répondre à un vote"
+    _entree 4  "Modifier ma réponse"
+    _entree 5  "Voir les résultats d'un vote"
+    _entree 6  "Lister les votes (par auteur ou par motif)"
+    _entree 7  "Clore un vote"
+    _entree 8  "Modifier un vote (sans réponse)"
+    _entree 9  "Supprimer un vote"
+    _entree 10 "Statistiques d'un vote ou d'un auteur (PDF)"
+    _entree 11 "Statistiques du système (PDF)"
+    msg ""
+    _entree 12 "Ligne de commande (vote>)"
+    _entree "q" "Quitter"
+    msg ""
+}
+
+menu() {
+    banniere
+    while :; do
+        afficher_menu
+        printf '  %schoix>%s ' "$C_B" "$C_0"
+        if ! IFS= read -r choix; then
+            printf '\n'
+            break
+        fi
+
+        case ${choix:-} in
+            1)  m_newvote ;;
+            2)  m_catvote ;;
+            3)  m_repvote ;;
+            4)  m_repvote -m ;;
+            5)  m_resultvote ;;
+            6)  m_lsvote ;;
+            7)  m_closevote ;;
+            8)  m_editvote ;;
+            9)  m_rmvote ;;
+            10) m_statvote ;;
+            11) m_sysvote ;;
+            12) boucle_commandes; [ $? -eq 2 ] && break ;;
+            q | Q | quit | quitter | exit) msg "${C_D}  à bientôt.${C_0}"; break ;;
+            '') continue ;;
+            *)  err "choix invalide : « $choix » (1 à 12, ou q)" ;;
+        esac
+
+        pause
+    done
+}
+
+# -----------------------------------------------------------------------------
+# Mode ligne de commande (invite « vote> »)
+# -----------------------------------------------------------------------------
+boucle_commandes() {
+    msg ""
+    msg "${C_D}  mode ligne de commande — tapez « aide » ou « menu » pour revenir.${C_0}"
+    msg ""
+    while :; do
+        printf '%s%s%s ' "$C_B" "vote>" "$C_0"
+        if ! IFS= read -r ligne; then
+            printf '\n'
+            return 0
+        fi
+
+        mots=()
+        IFS=$' \t' read -r -a mots <<<"$ligne"
+        [ ${#mots[@]} -eq 0 ] && continue
+
+        cmd=${mots[0]}
+        args=("${mots[@]:1}")
+
+        case $cmd in
+            quit | exit | q | quitter) msg "${C_D}  à bientôt.${C_0}"; return 2 ;;
+            menu | retour) msg "${C_D}  retour au menu.${C_0}"; return 0 ;;
+            aide | help | '?' | -h | --help) aide; continue ;;
+            \#*) continue ;;
+            newvote | closevote | rmvote | editvote | catvote | repvote | lsvote | resultvote | statvote | sysvote) ;;
+            *)
+                err "commande inconnue : « $cmd » (tapez « aide »)"
+                continue
+                ;;
+        esac
+
+        if [ ! -x "$SELF_DIR/cmd/$cmd.sh" ]; then
+            err "commande non installée : cmd/$cmd.sh"
+            continue
+        fi
+
+        # pendant l'exécution, le père ignore SIGINT : le Ctrl-C est traité par
+        # le fils (nettoyage puis sortie), et l'application survit
+        trap '' INT
+        "$SELF_DIR/cmd/$cmd.sh" "${args[@]+"${args[@]}"}"
+        rc=$?
+        trap 'printf "\n"' INT
+
+        [ "$rc" -eq 130 ] && msg "${C_D}  (commande interrompue)${C_0}"
+    done
+}
+
+# -----------------------------------------------------------------------------
+# Point d'entrée
+# -----------------------------------------------------------------------------
 trap 'printf "\n"' INT
 
-while :; do
-    printf '%s%s%s ' "$C_B" "vote>" "$C_0"
-    if ! IFS= read -r ligne; then
-        # fin de l'entrée standard (Ctrl-D) : sortie propre
-        printf '\n'
-        break
-    fi
+case ${1:-} in
+    -s | --shell | --commandes)
+        # accès direct à l'invite, sans passer par le menu
+        banniere
+        boucle_commandes
+        ;;
+    -h | --help)
+        cat <<'EOF'
+usage : runvote [-s]
 
-    # découpage en mots sans interprétation des globs ni des quotes
-    mots=()
-    IFS=$' \t' read -r -a mots <<<"$ligne"
-    [ ${#mots[@]} -eq 0 ] && continue
+  (sans option)  menu numéroté des actions
+  -s             invite « vote> » directement
 
-    cmd=${mots[0]}
-    args=("${mots[@]:1}")
-
-    case $cmd in
-        quit | exit | q | quitter)
-            msg "${C_D}à bientôt.${C_0}"
-            break
-            ;;
-        aide | help | '?' | -h | --help)
-            aide
-            continue
-            ;;
-        \#*)
-            continue   # ligne de commentaire
-            ;;
-        newvote | closevote | rmvote | editvote | catvote | repvote | lsvote | resultvote | statvote | sysvote)
-            ;;
-        *)
-            err "commande inconnue : « $cmd » (tapez « aide »)"
-            continue
-            ;;
-    esac
-
-    if [ ! -x "$SELF_DIR/cmd/$cmd.sh" ]; then
-        err "commande non installée : cmd/$cmd.sh"
-        continue
-    fi
-
-    # Pendant l'exécution de la commande, le père ignore SIGINT : le Ctrl-C est
-    # traité par le fils (nettoyage puis sortie), et l'application survit.
-    trap '' INT
-    "$SELF_DIR/cmd/$cmd.sh" "${args[@]+"${args[@]}"}"
-    rc=$?
-    trap 'printf "\n"' INT
-
-    [ "$rc" -eq 130 ] && msg "${C_D}(commande interrompue)${C_0}"
-done
+Les commandes sont aussi utilisables seules : cmd/newvote.sh, cmd/catvote.sh…
+EOF
+        ;;
+    '')
+        menu
+        ;;
+    *)
+        err "option inconnue : $1 (essayez « runvote -h »)"
+        exit 1
+        ;;
+esac
 
 exit 0

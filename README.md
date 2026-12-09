@@ -57,16 +57,40 @@ par la variable `$USER`.
 
 ## 3. Utilisation
 
-`runvote` ouvre une invite `vote>` ; chaque ligne est une commande. `quit`,
-`exit` ou `Ctrl-D` terminent la session ; `aide` affiche le récapitulatif.
+Au lancement, `runvote` affiche un **menu numéroté** : l'utilisateur choisit une
+action, la commande correspondante s'exécute, puis le menu revient.
 
 ```
-vote> newvote
-vote> catvote 1
-vote> repvote 1 2
-vote> resultvote 1
-vote> statvote 1
+  Que voulez-vous faire ?
+
+   1) Créer un vote
+   2) Consulter un vote (question et propositions)
+   3) Répondre à un vote
+   ...
+  12) Ligne de commande (vote>)
+   q) Quitter
+
+  choix> 3
+
+  #  nom                         état       votants
+  1  Langages                    ouvert      3
+
+  Vote (numéro ou nom, vide pour annuler) : 1
+  Choix (numéros, séparés par des espaces) : 1 2
 ```
+
+L'entrée **12** bascule dans l'invite `vote>` : chaque ligne y est une commande,
+avec arguments (`newvote`, `catvote 1`, `repvote -m 1 2`, …). `menu` ramène au
+menu, `quit` quitte l'application, `aide` affiche le récapitulatif.
+
+L'invite est aussi accessible directement, sans passer par le menu :
+
+```sh
+./runvote -s
+```
+
+Les deux modes appellent exactement les mêmes scripts `cmd/*.sh`, qui restent
+utilisables seuls (`./cmd/resultvote.sh 1`).
 
 | Commande | Rôle |
 |---|---|
@@ -108,7 +132,7 @@ cmd/editvote.sh      modification sans réponse
 cmd/rmvote.sh        suppression
 cmd/statvote.sh      PDF de statistiques d'un vote ou d'un auteur
 cmd/sysvote.sh       PDF de statistiques générales
-tests/jeu_de_test.sh jeu de tests automatique (81 vérifications)
+tests/jeu_de_test.sh jeu de tests automatique (88 vérifications)
 ```
 
 Chaque commande est un processus indépendant qui charge `lib.sh`, prend le
