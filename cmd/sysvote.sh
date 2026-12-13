@@ -1,13 +1,8 @@
 #!/bin/bash
 # =============================================================================
-#  sysvote - statistiques générales du système de vote, au format PDF
-#    sysvote [JJ/MM/AAAA-JJ/MM/AAAA]
-#
-#  Synthèse de l'activité depuis le lancement du système : nombre de votes,
-#  de votants, d'actions, répartition par commande, par utilisateur et par jour.
-#  Les votes supprimés par rmvote sont comptés à partir du journal d'activité :
-#  leurs fichiers n'existent plus, mais la trace de la suppression subsiste
-#  (cf. pré-rapport §5).
+#  sysvote [JJ/MM/AAAA-JJ/MM/AAAA] - PDF de synthèse : votes, votants, actions,
+#  répartition par commande, par utilisateur et par jour.
+#  Les votes supprimés sont comptés d'après le journal.
 # =============================================================================
 
 set -u

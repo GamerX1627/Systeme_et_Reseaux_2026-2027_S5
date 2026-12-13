@@ -1,12 +1,7 @@
 #!/bin/bash
 # =============================================================================
-#  statvote - statistiques d'un vote ou d'un auteur, au format PDF
-#    statvote <idvote>                    statistiques du vote
-#    statvote <utilisateur> [période]     synthèse des votes de l'utilisateur
-#    statvote <idvote|utilisateur> [JJ/MM/AAAA-JJ/MM/AAAA]
-#
-#  Un argument numérique désigne un vote, sinon un utilisateur (cf. pré-rapport
-#  §3). Le document est produit en LaTeX puis compilé par pdflatex.
+#  statvote <idvote|nom|utilisateur> [JJ/MM/AAAA-JJ/MM/AAAA] - PDF de statistiques.
+#  Un vote si l'argument est un identifiant ou un nom de vote, sinon un auteur.
 # =============================================================================
 
 set -u
@@ -53,8 +48,7 @@ fi
 
 lock_sh
 
-# Un argument numérique désigne un vote ; on accepte aussi le nom d'un vote
-# existant (le sujet impose <idvote|nom>). Sinon, c'est un utilisateur.
+# Identifiant ou nom de vote -> un vote ; sinon un utilisateur.
 if [[ $arg =~ ^[0-9]+$ ]] || [ -n "$(vote_id_by_name "$arg")" ]; then
     resolve_vote "$arg"
     mode=vote
@@ -123,8 +117,7 @@ if [ "$mode" = vote ]; then
     if [ "$nb" -eq 0 ]; then
         printf '%s\n' "\\noindent Aucune réponse n'a encore été enregistrée pour ce vote.\\par" >>"$tex"
     else
-        # Décompte : une voix par proposition, pourcentage calculé sur le nombre
-        # de votants (un votant à choix multiple peut cocher plusieurs cases).
+        # Une voix par proposition ; pourcentage sur le nombre de votants.
         resultats=$(
             awk -F';' '
                 FNR == NR { n++; prop[n] = $0; next }

@@ -1,11 +1,8 @@
 #!/bin/bash
 # =============================================================================
-#  closevote - clôture anticipée d'un vote
-#  Réservée à l'auteur. L'état passe à « ferme » dans le fichier meta : le vote
-#  n'accepte plus de réponse, mais reste consultable et ses résultats restent
-#  disponibles (contrairement à rmvote).
-#  Vérification de l'auteur et écriture dans la même section critique, sinon une
-#  réponse pourrait être acceptée entre le contrôle et la clôture.
+#  closevote <idvote|nom> - clôture anticipée, réservée à l'auteur.
+#  meta passe à « ferme » : plus de réponse, mais le vote reste consultable.
+#  Contrôle de l'auteur et écriture dans la même section critique.
 # =============================================================================
 
 set -u

@@ -1,13 +1,8 @@
 #!/bin/bash
 # =============================================================================
-#  lsvote - liste des votes
-#    lsvote <utilisateur>   votes créés par cet utilisateur
-#    lsvote <motif>         votes dont le nom ou la question contient le motif
-#
-#  Règle de désambiguïsation (cf. pré-rapport §3) : si l'argument correspond à
-#  l'auteur d'au moins un vote, on liste les votes de cet auteur ; sinon on
-#  l'interprète comme un motif de recherche.
-#  Lecture seule : verrou partagé.
+#  lsvote <utilisateur|motif> - votes d'un auteur, ou recherche par motif dans
+#  le nom et la question. Un argument qui est l'auteur d'un vote est traité
+#  comme un auteur, sinon comme un motif. Lecture seule : verrou partagé.
 # =============================================================================
 
 set -u
@@ -39,7 +34,7 @@ lock_sh
 ids=$(cut -d';' -f1 "$INDEX" 2>/dev/null | sort -n)
 
 # --- mode auteur ? -----------------------------------------------------------
-# L'argument est un auteur dès qu'il apparaît comme « auteur= » dans un meta.
+# auteur si « auteur=<arg> » dans un meta
 mode=motif
 for id in $ids; do
     if [ "$(meta_get "$VOTE_HOME/$id/meta" auteur)" = "$arg" ]; then

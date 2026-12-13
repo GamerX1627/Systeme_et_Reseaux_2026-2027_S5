@@ -1,16 +1,8 @@
 #!/bin/bash
 # =============================================================================
-#  demo_multi.sh - scénario de démonstration : plusieurs votants
-#
-#  Montre, sur une seule session, plusieurs personnes qui votent : l'identité
-#  est portée par $USER, on la change donc le temps d'une commande
-#  (USER=alice ./cmd/repvote.sh ...). C'est cette variable qui fonde le droit
-#  de vote et l'unicité de la réponse ; ce n'est pas une authentification.
-#
-#  Le script travaille dans un dépôt jetable (.test/demo-multi) : il ne touche
-#  ni à data/ ni à un VOTE_HOME existant.
-#
-#  usage : tests/demo_multi.sh [-n <nombre de votants>]
+#  demo_multi.sh [-n <votants>] - démonstration : plusieurs personnes votent.
+#  L'identité vient de $USER : USER=alice ./cmd/repvote.sh ... (pas une
+#  authentification). Dépôt jetable .test/demo-multi.
 # =============================================================================
 
 set -u
@@ -55,9 +47,7 @@ PRENOMS=(alice bob chloe dave emma farid gina hugo)
 titre() { printf '\n%s%s%s\n' "$B" "$1" "$N"; }
 etape() { printf '%s  → %s%s\n' "$J" "$1" "$N"; }
 
-# -----------------------------------------------------------------------------
 titre "1. Création du vote (par $USER)"
-# -----------------------------------------------------------------------------
 {
     printf '%s\n' "$NOM_VOTE" "$QUESTION" "${#PROPOSITIONS[@]}"
     printf '%s\n' "${PROPOSITIONS[@]}"
@@ -68,9 +58,7 @@ idvote=$(awk -F';' -v n="$NOM_VOTE" '$2 == n { print $1 }' "$VOTE_HOME/index")
 printf '  vote n°%s « %s » créé, %s propositions, choix multiple\n' \
     "$idvote" "$NOM_VOTE" "${#PROPOSITIONS[@]}"
 
-# -----------------------------------------------------------------------------
 titre "2. $NB personnes votent (une commande par personne)"
-# -----------------------------------------------------------------------------
 i=1
 while [ "$i" -le "$NB" ]; do
     nom=${PRENOMS[$(((i - 1) % ${#PRENOMS[@]}))]}
@@ -86,28 +74,21 @@ done
 
 "$ROOT/cmd/resultvote.sh" "$idvote"
 
-# -----------------------------------------------------------------------------
 titre "3. Un même votant ne peut pas voter deux fois"
-# -----------------------------------------------------------------------------
 etape "alice retente un vote simple"
 USER=alice "$ROOT/cmd/repvote.sh" "$idvote" 2 2>&1 | sed '/^$/d; s/^/     /'
 
-# -----------------------------------------------------------------------------
 titre "4. … mais il peut modifier sa réponse avec -m"
-# -----------------------------------------------------------------------------
 etape "alice remplace sa réponse par la proposition 4"
 USER=alice "$ROOT/cmd/repvote.sh" -m "$idvote" 4 2>&1 | sed '/^$/d; s/^/     /'
 
 "$ROOT/cmd/resultvote.sh" "$idvote"
 
-# -----------------------------------------------------------------------------
 titre "5. Document PDF de statistiques"
-# -----------------------------------------------------------------------------
 sortie=$("$ROOT/cmd/statvote.sh" "$idvote" 2>&1)
 printf '%s\n' "$sortie" | grep -E "PDF généré" | sed 's/^/  /'
 pdf=$(printf '%s\n' "$sortie" | sed -n 's/.*PDF généré : //p')
 
-# -----------------------------------------------------------------------------
 printf '\n%sScénario terminé.%s\n' "$B" "$N"
 printf '  %s\n' "${D}Les données de cette démo sont dans :${N} $VOTE_HOME"
 printf '  %s\n' "${D}Pour continuer à la main :${N} VOTE_HOME=$VOTE_HOME ./runvote"

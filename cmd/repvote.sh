@@ -1,16 +1,8 @@
 #!/bin/bash
 # =============================================================================
-#  repvote - participation à un vote
-#    repvote <idvote|nom> <choix> [<choix> ...]
-#    repvote -m <idvote|nom> <choix> [...]      (modifie une réponse précédente)
-#
-#  Contrôles : le vote doit être ouvert, les choix doivent exister, un vote à
-#  choix unique n'accepte qu'une proposition, et un utilisateur ne vote qu'une
-#  fois (sauf -m).
-#
-#  Toute la séquence « vérifier puis écrire » est une section critique : sans
-#  verrou, deux réponses simultanées pourraient se perdre, ou un même votant
-#  pourrait voter deux fois en contournant le contrôle (cf. pré-rapport §4).
+#  repvote [-m] <idvote|nom> <choix> [...]  - participation à un vote.
+#  Vote ouvert, choix existants, un seul choix si vote unique, un vote par
+#  utilisateur (-m pour modifier). « Vérifier puis écrire » sous verrou.
 # =============================================================================
 
 set -u
@@ -52,8 +44,7 @@ type=$(meta_get "$VOTE_DIR/meta" type)
 nprop=$(awk 'NF' "$VOTE_DIR/propositions" | wc -l | tr -d ' ')
 
 # --- validation des choix ----------------------------------------------------
-# On refuse d'emblée un choix hors bornes ou en double, avant de prendre le
-# verrou : inutile de bloquer les autres votants pour une saisie invalide.
+# Choix invalides refusés avant le verrou (inutile de bloquer les autres).
 choix=()
 for c in "$@"; do
     case $c in
@@ -84,7 +75,7 @@ if [ "$type" = unique ] && [ ${#choix[@]} -gt 1 ]; then
     exit 1
 fi
 
-# tri numérique puis écriture au format « 1,3 » (cf. pré-rapport §2)
+# tri numérique, écriture au format « 1,3 »
 chaine=$(printf '%s\n' "${choix[@]}" | sort -n | paste -sd, -)
 
 # --- section critique --------------------------------------------------------
@@ -118,9 +109,8 @@ if [ "$deja_repondu" = 0 ] && [ "$modifie" = 1 ]; then
 fi
 
 if [ "$deja_repondu" = 1 ]; then
-    # remplacement : on réécrit le fichier sans la ligne de l'utilisateur, puis
-    # on ajoute la nouvelle. Le mv final rend le changement atomique pour les
-    # lecteurs qui auraient déjà le verrou partagé.
+    # remplacement : réécriture sans la ligne du votant, puis ajout ; mv final
+    # atomique pour les lecteurs.
     tmp=$(mktemp "$VOTE_DIR/reponses.XXXXXX") || { unlock; die "écriture impossible."; }
     awk -F';' -v u="$VOTER" '$1 != u' "$VOTE_DIR/reponses" >"$tmp"
     printf '%s;%s\n' "$VOTER" "$chaine" >>"$tmp"

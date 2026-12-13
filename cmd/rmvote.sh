@@ -1,9 +1,7 @@
 #!/bin/bash
 # =============================================================================
-#  rmvote - suppression d'un vote
-#  Réservée à l'auteur, après confirmation explicite. Le répertoire et la ligne
-#  d'index disparaissent ; le journal, lui, conserve la trace de la suppression
-#  (c'est ce qui permet à sysvote de compter les votes supprimés).
+#  rmvote <idvote|nom> - suppression, réservée à l'auteur, après confirmation.
+#  Répertoire et ligne d'index supprimés ; le journal garde la trace.
 # =============================================================================
 
 set -u
@@ -38,8 +36,7 @@ if ! require_auteur "$VOTE_DIR"; then
     exit 1
 fi
 
-# Avertissement explicite : la suppression est définitive et emporte les
-# réponses déjà enregistrées.
+# Avertissement : suppression définitive, réponses comprises.
 msg ""
 msg "${C_B}Suppression du vote n°$VOTE_ID « $nom »${C_0}"
 msg "${C_D}  question :${C_0} $question"
@@ -53,7 +50,7 @@ fi
 
 lock_ex
 
-# revérification sous verrou : le vote a pu être supprimé entre-temps
+# revérification sous verrou (supprimé entre-temps ?)
 if ! vote_existe "$VOTE_ID"; then
     unlock
     die "ce vote n'existe plus."

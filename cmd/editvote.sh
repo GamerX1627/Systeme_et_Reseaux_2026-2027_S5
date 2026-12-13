@@ -1,13 +1,9 @@
 #!/bin/bash
 # =============================================================================
-#  editvote - modification d'un vote
-#  Réservée à l'auteur, et autorisée seulement tant qu'aucune réponse n'a été
-#  enregistrée (cf. sujet et pré-rapport §3).
-#
-#  Les nouvelles valeurs sont saisies AVANT de prendre le verrou, pour ne pas
-#  bloquer les autres utilisateurs pendant la frappe. Le contrôle « aucune
-#  réponse » est refait sous verrou : si quelqu'un a répondu entre-temps, la
-#  modification est refusée plutôt que d'écraser un vote déjà utilisé.
+#  editvote <idvote|nom> - modification, réservée à l'auteur et seulement
+#  tant qu'aucune réponse n'est enregistrée.
+#  Saisie avant le verrou ; contrôle refait sous verrou (refus si une réponse
+#  est arrivée entre-temps).
 # =============================================================================
 
 set -u

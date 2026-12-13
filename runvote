@@ -1,14 +1,7 @@
 #!/bin/bash
 # =============================================================================
-#  runvote - interface du système de vote à distance
-#  Projet Système et Réseaux I - L3 Informatique - 2026-2027
-#
-#  Au lancement, l'application affiche un menu numéroté : le choix de
-#  l'utilisateur déclenche la commande correspondante, puis le menu revient.
-#
-#  L'invite « vote> » reste disponible (entrée 12 du menu), et directement par
-#  « runvote -s » : le premier mot de la ligne désigne la commande, les suivants
-#  lui sont transmis.
+#  runvote - interface : menu numéroté, puis exécution de la commande choisie.
+#  Invite « vote> » par l'entrée 12 du menu, ou directement avec « runvote -s ».
 # =============================================================================
 
 set -u
@@ -17,9 +10,7 @@ SELF_DIR=$(cd "$(dirname "$0")" && pwd)
 
 vote_init
 
-# -----------------------------------------------------------------------------
-# Outils d'affichage
-# -----------------------------------------------------------------------------
+# --- Outils d'affichage ------------------------------------------------------
 # Affiche une entrée du menu, alignée sur la largeur du numéro.
 _entree() { # $1 numéro, $2 libellé
     printf '   %s%2s)%s %s\n' "$C_C" "$1" "$C_0" "$2"
@@ -58,12 +49,8 @@ aide() {
     msg ""
 }
 
-# -----------------------------------------------------------------------------
-# Saisies du menu
-# -----------------------------------------------------------------------------
-# Les invites du menu sont écrites sur la sortie standard (contrairement à
-# celles des commandes, réservées à l'erreur standard) : la présentation reste
-# lisible à l'écran.
+# --- Saisies du menu ---------------------------------------------------------
+# Invites sur la sortie standard (celles des commandes vont sur stderr).
 lire() { # $1 invite, $2 nom de variable
     local _rep
     printf '%s' "$1"
@@ -126,9 +113,7 @@ choisir_vote() {
     return 0
 }
 
-# -----------------------------------------------------------------------------
-# Actions du menu
-# -----------------------------------------------------------------------------
+# --- Actions du menu ---------------------------------------------------------
 m_newvote() {
     executer "$SELF_DIR/cmd/newvote.sh"
 }
@@ -142,9 +127,7 @@ m_repvote() { # $1 = "-m" pour modifier une réponse
     local mode=${1:-} choix
     choisir_vote || return 0
 
-    # On affiche le vote (question, propositions numérotées, réponse déjà
-    # enregistrée) avant de demander les numéros : on ne peut pas choisir ce
-    # qu'on ne voit pas. Une référence invalide ramène au menu.
+    # Affiche le vote (propositions, réponse en cours) avant la saisie.
     executer "$SELF_DIR/cmd/catvote.sh" "$VOTE_REF" || return 0
 
     if [ "$mode" = "-m" ]; then
@@ -164,8 +147,7 @@ m_repvote() { # $1 = "-m" pour modifier une réponse
         return 0
     fi
 
-    # on laisse le shell découper la saisie en arguments
-    # shellcheck disable=SC2086
+    # shellcheck disable=SC2086  (découpage volontaire de la saisie en arguments)
     executer "$SELF_DIR/cmd/repvote.sh" ${mode:+$mode} "$VOTE_REF" $choix
 }
 
@@ -223,9 +205,7 @@ m_sysvote() {
     fi
 }
 
-# -----------------------------------------------------------------------------
-# Menu principal
-# -----------------------------------------------------------------------------
+# --- Menu principal ----------------------------------------------------------
 afficher_menu() {
     msg ""
     msg "${C_B}  Que voulez-vous faire ?${C_0}"
@@ -278,9 +258,7 @@ menu() {
     done
 }
 
-# -----------------------------------------------------------------------------
-# Mode ligne de commande (invite « vote> »)
-# -----------------------------------------------------------------------------
+# --- Mode ligne de commande (invite « vote> ») -------------------------------
 boucle_commandes() {
     msg ""
     msg "${C_D}  mode ligne de commande — tapez « aide » ou « menu » pour revenir.${C_0}"
@@ -316,8 +294,7 @@ boucle_commandes() {
             continue
         fi
 
-        # pendant l'exécution, le père ignore SIGINT : le Ctrl-C est traité par
-        # le fils (nettoyage puis sortie), et l'application survit
+        # le père ignore Ctrl-C pendant la commande : le fils la nettoie et sort.
         trap '' INT
         "$SELF_DIR/cmd/$cmd.sh" "${args[@]+"${args[@]}"}"
         rc=$?
@@ -327,9 +304,7 @@ boucle_commandes() {
     done
 }
 
-# -----------------------------------------------------------------------------
-# Point d'entrée
-# -----------------------------------------------------------------------------
+# --- Point d'entrée ----------------------------------------------------------
 trap 'printf "\n"' INT
 
 case ${1:-} in

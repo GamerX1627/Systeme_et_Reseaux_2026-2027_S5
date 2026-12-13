@@ -1,13 +1,7 @@
 #!/bin/bash
 # =============================================================================
-#  jeu_de_test.sh - tests automatiques du système de vote
-#
-#  Chaque test vérifie un comportement attendu (succès ou refus). Le script
-#  travaille dans un dépôt jetable (.test/jeu) et ne touche pas aux données
-#  réelles. Il se termine par un bilan et un code de retour non nul si un test
-#  échoue, ce qui permet de l'utiliser dans une chaîne d'intégration.
-#
-#  usage : tests/jeu_de_test.sh [-v]      (-v : affiche les sorties des commandes)
+#  jeu_de_test.sh [-v]  - tests automatiques (succès et refus attendus).
+#  Dépôt jetable .test/jeu ; code de retour non nul si un test échoue.
 # =============================================================================
 
 set -u
@@ -41,12 +35,8 @@ echoue() {
 
 titre() { printf '\n%s%s%s\n' "$B" "$1" "$N"; }
 
-# -----------------------------------------------------------------------------
-#  Outils
-# -----------------------------------------------------------------------------
-# Exécute une commande, mémorise sa sortie (stdout+stderr) dans SORTIE et son
-# code dans CODE. Les variables d'environnement passées en préfixe (USER=...)
-# sont respectées puisque l'on passe par env.
+# --- Outils ------------------------------------------------------------------
+# Exécute une commande : sortie dans SORTIE (stdout+stderr), code dans CODE.
 executer() {
     SORTIE=$("$@" 2>&1)
     CODE=$?
@@ -90,18 +80,14 @@ creer_vote() { # $1 nom, $2 question, $3 type, $4 date, $5 heure, $6... proposit
 # Nombre de lignes d'un fichier, 0 si absent.
 lignes() { [ -f "$1" ] && awk 'NF' "$1" | wc -l | tr -d ' ' || printf '0'; }
 
-# -----------------------------------------------------------------------------
-#  Remise à zéro
-# -----------------------------------------------------------------------------
+# --- Remise à zéro -----------------------------------------------------------
 rm -rf "$VOTE_HOME"
 mkdir -p "$VOTE_HOME"
 
 printf '%s\n' "${B}Jeu de tests — système de vote${N}"
 printf '%s\n' "${D}dépôt de test : $VOTE_HOME${N}"
 
-# =============================================================================
 titre "1. Création de votes"
-# =============================================================================
 SORTIE=$(creer_vote "Sondage" "Quel langage pour le projet ?" m 25/12/2026 18:00 Shell Awk Python 2>&1)
 CODE=$?
 reussite "newvote crée le premier vote"
@@ -136,9 +122,7 @@ SORTIE=$(printf 'Passe\nQuestion ?\n2\nA\nB\nu\n01/01/2020\n12:00\n03/01/2020\n1
 CODE=$?
 echec "une date de fin passée est refusée"
 
-# =============================================================================
 titre "2. Consultation"
-# =============================================================================
 executer "$ROOT/cmd/catvote.sh" 1
 reussite "catvote par identifiant"
 contient "catvote affiche la question" "Quel langage pour le projet ?"
@@ -151,9 +135,7 @@ executer "$ROOT/cmd/catvote.sh" inexistant
 echec "catvote refuse un vote inconnu"
 contient "le message distingue le vote inconnu" "aucun vote"
 
-# =============================================================================
 titre "3. Participation (repvote)"
-# =============================================================================
 executer "$ROOT/cmd/repvote.sh" 1 1
 reussite "repvote enregistre une réponse"
 egal "une réponse est enregistrée" "1" "$(lignes "$VOTE_HOME/1/reponses")"
@@ -177,9 +159,7 @@ contient "le message précise les bornes" "hors bornes"
 executer "$ROOT/cmd/repvote.sh" 2 1
 reussite "repvote accepte un choix valide"
 
-# =============================================================================
 titre "4. Modification et clôture (editvote, closevote)"
-# =============================================================================
 SORTIE=$(creer_vote "Troisieme" "Question à modifier ?" u 28/12/2026 12:00 A B 2>&1)
 CODE=$?
 reussite "création d'un vote destiné à la modification"
@@ -212,9 +192,7 @@ executer "$ROOT/cmd/repvote.sh" "$id4" 1
 echec "un vote dont la date est dépassée est refusé"
 contient "le refus mentionne la fin" "terminé"
 
-# =============================================================================
 titre "5. Liste (lsvote)"
-# =============================================================================
 executer "$ROOT/cmd/lsvote.sh" grey_duke
 reussite "lsvote par auteur"
 contient "la liste contient Sondage" "Sondage"
@@ -231,9 +209,7 @@ executer "$ROOT/cmd/lsvote.sh" zzzz
 reussite "lsvote sans résultat ne plante pas"
 contient "le message indique l'absence de vote" "aucun vote"
 
-# =============================================================================
 titre "6. Résultats (resultvote)"
-# =============================================================================
 executer "$ROOT/cmd/resultvote.sh" 1
 reussite "resultvote s'exécute"
 contient "resultvote affiche les pourcentages" "%"
@@ -247,9 +223,7 @@ case $SORTIE in
     *) echoue "les pourcentages sont cohérents" "$SORTIE" ;;
 esac
 
-# =============================================================================
 titre "7. Documents PDF (statvote, sysvote)"
-# =============================================================================
 avant=$(ls "$VOTE_HOME/rapports"/*.pdf 2>/dev/null | wc -l)
 executer "$ROOT/cmd/statvote.sh" 1
 reussite "statvote produit un document pour un vote"
@@ -276,9 +250,7 @@ apres=$(ls "$VOTE_HOME/rapports"/*.pdf 2>/dev/null | wc -l)
 [ "$apres" -gt "$avant" ] && reussi "les PDF sont réellement créés" ||
     echoue "les PDF sont réellement créés" "$avant -> $apres"
 
-# =============================================================================
 titre "8. Suppression (rmvote)"
-# =============================================================================
 id=$(awk -F';' '$2=="Troisieme"{print $1}' "$VOTE_HOME/index")
 env USER=autre "$ROOT/cmd/rmvote.sh" "$id" >/dev/null 2>&1
 CODE=$?
@@ -303,9 +275,7 @@ grep -q "^$id;" "$VOTE_HOME/index" && echoue "le vote est retiré de l'index" ||
 executer "$ROOT/cmd/catvote.sh" "$id"
 echec "le vote supprimé n'est plus consultable"
 
-# =============================================================================
 titre "9. Concurrence (verrous)"
-# =============================================================================
 SORTIE=$(creer_vote "Concurrent" "Vote concurrent ?" m 30/12/2026 18:00 A B C 2>&1)
 idc=$(awk -F';' '$2=="Concurrent"{print $1}' "$VOTE_HOME/index")
 reussi "création du vote de test de concurrence"
@@ -328,9 +298,7 @@ total=$(lignes "$VOTE_HOME/index")
 uniques=$(cut -d';' -f1 "$VOTE_HOME/index" | sort -u | wc -l)
 egal "l'index reste cohérent (pas de doublon d'identifiant)" "$total" "$uniques"
 
-# =============================================================================
 titre "10. Journal d'activité"
-# =============================================================================
 [ -s "$VOTE_HOME/log" ] && reussi "le journal est alimenté" || echoue "le journal est alimenté"
 grep -q ";newvote;" "$VOTE_HOME/log" && reussi "le journal trace les créations" || echoue "le journal trace les créations"
 grep -q ";repvote;" "$VOTE_HOME/log" && reussi "le journal trace les réponses" || echoue "le journal trace les réponses"
@@ -340,9 +308,7 @@ grep -q ";rmvote;" "$VOTE_HOME/log" && reussi "le journal conserve les suppressi
 mauvaises=$(awk -F';' 'NF != 4' "$VOTE_HOME/log" | wc -l)
 egal "chaque ligne du journal a quatre champs" "0" "$mauvaises"
 
-# =============================================================================
 titre "11. Interface (runvote : menu et ligne de commande)"
-# =============================================================================
 SORTIE=$(printf 'q\n' | "$ROOT/runvote" 2>&1)
 CODE=$?
 reussite "runvote démarre et se termine sur q"
@@ -378,9 +344,7 @@ SORTIE=$(printf 'commande_inconnue\nquit\n' | "$ROOT/runvote" -s 2>&1)
 CODE=$?
 contient "runvote signale une commande inconnue" "commande inconnue"
 
-# =============================================================================
 titre "12. Démonstration multi-votants"
-# =============================================================================
 SORTIE=$("$ROOT/tests/demo_multi.sh" -n 3 2>&1)
 CODE=$?
 reussite "le scénario de démo se déroule sans erreur"

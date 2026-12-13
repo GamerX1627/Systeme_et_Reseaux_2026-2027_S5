@@ -1,11 +1,7 @@
 #!/bin/bash
 # =============================================================================
-#  newvote - création d'un vote
-#  Demande le nom, la question, les propositions, le type (choix unique ou
-#  multiple) et la date de fin, puis crée le répertoire du vote.
-#  La distribution de l'identifiant et l'ajout à l'index se font sous verrou
-#  exclusif : deux créations simultanées ne peuvent pas obtenir le même id ni
-#  le même nom (cf. pré-rapport §4).
+#  newvote - création d'un vote : nom, question, propositions, type, date de fin.
+#  Identifiant et nom attribués sous verrou exclusif (pas de doublon).
 # =============================================================================
 
 set -u
@@ -24,8 +20,7 @@ lettres, chiffres, '.', '-' ou '_'.
 EOF
 }
 
-# Nettoyage en cas d'interruption pendant la saisie : on ne laisse pas de vote
-# à moitié créé dans le dépôt (cf. pré-rapport §4, trap sur SIGINT).
+# Ctrl-C pendant la saisie : pas de vote à moitié créé.
 CREATED=""
 nettoyer() {
     unlock
@@ -147,8 +142,7 @@ if ! mkdir -p "$dir" 2>/dev/null; then
     die "impossible de créer le répertoire du vote ($dir)"
 fi
 
-# même groupe que le dépôt, et setgid : les fichiers créés par les autres
-# membres du groupe restent modifiables par lui
+# même groupe que le dépôt, setgid : modifiable par le groupe
 chgrp --reference="$VOTE_HOME" "$dir" 2>/dev/null || true
 chmod 2775 "$dir" 2>/dev/null || true
 
@@ -156,8 +150,7 @@ printf '%s\n' "${props[@]}" >"$dir/propositions"
 : >"$dir/reponses"
 meta_ecrire "$dir/meta" "$VOTER" "$question" "$creation" "$fin" "$type" "ouvert"
 
-# l'index n'est mis à jour qu'une fois le vote complet : un lecteur ne voit
-# jamais un vote annoncé mais incomplet
+# index en dernier : jamais de vote annoncé mais incomplet
 printf '%s;%s\n' "$id" "$nom" >>"$INDEX"
 
 CREATED=""

@@ -1,8 +1,6 @@
 #!/bin/bash
 # =============================================================================
-#  resultvote - résultats courants d'un vote
-#  Décompte les réponses et affiche, pour chaque proposition, le nombre de voix,
-#  le pourcentage et un histogramme en mode texte (cf. sujet).
+#  resultvote <idvote|nom> - voix, pourcentage et histogramme par proposition.
 #  Lecture seule : verrou partagé.
 # =============================================================================
 
@@ -52,11 +50,8 @@ if [ "$nb" -eq 0 ]; then
     exit 0
 fi
 
-# Décompte en une passe awk :
-#   - premier fichier (propositions) : mémorisation des libellés ;
-#   - second fichier (reponses)      : « utilisateur;1,3 » -> une voix par choix.
-# La longueur de la barre est calculée dans awk, après connaissance du maximum,
-# pour que les barres restent proportionnelles les unes aux autres.
+# Une passe awk : libellés (propositions) puis voix (reponses). La barre est
+# calculée après le maximum, pour rester proportionnelle.
 resultats=$(
     awk -F';' -v largeur="$LARGEUR_BARRE" '
         FNR == NR { n++; prop[n] = $0; next }
