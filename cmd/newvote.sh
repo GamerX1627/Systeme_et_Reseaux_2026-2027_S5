@@ -7,7 +7,7 @@ vote_init
 
 MAX_PROP=10
 
-usage() {
+usage() { #Mode d'emploi de la commande new vote 
     cat >&2 <<'EOF'
 usage : newvote
 
@@ -29,7 +29,7 @@ nettoyer() {
     exit 130
 }
 trap nettoyer INT TERM
-
+# fasi appel à ask dans lib.sh
 demander() { # $1 invite, $2 variable : interrompt proprement sur fin d'entrée
     ask "$1" "$2" || { err "saisie interrompue."; exit 1; }
 }
@@ -40,7 +40,7 @@ esac
 
 msg ""
 info "── Nouveau vote ──"
-
+#boucle qui prends le nom du vote (s'assure de la validité des caractères et qu'il n'y a pas un vote avec le même nom déjà)
 while :; do
     demander "Nom du vote (lettres, chiffres, . _ -) : " nom
     if ! valid_name "$nom"; then
@@ -53,7 +53,7 @@ while :; do
     fi
     break
 done
-
+# boucle qui prend la question du vote (pas de ; car c'est un séparateur de fichiers)
 while :; do
     demander "Question : " question
     if [ -z "$question" ]; then
@@ -66,7 +66,7 @@ while :; do
     fi
     break
 done
-
+# nombre de choix pour le vote (entre 2 et $MAX_PROP)
 while :; do
     demander "Nombre de propositions (2 à $MAX_PROP) : " nprop
     case $nprop in
