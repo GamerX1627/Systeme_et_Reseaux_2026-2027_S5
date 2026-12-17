@@ -1,9 +1,5 @@
 #!/bin/bash
-# =============================================================================
-#  demo_multi.sh [-n <votants>] - démonstration : plusieurs personnes votent.
-#  L'identité vient de $USER : USER=alice ./cmd/repvote.sh ... (pas une
-#  authentification). Dépôt jetable .test/demo-multi.
-# =============================================================================
+# demo_multi.sh [-n N] - démo : N votants simulés avec $USER
 
 set -u
 
@@ -31,7 +27,7 @@ else
     B= D= V= J= N=
 fi
 
-# Dépôt jetable : jamais data/, pour ne pas mélanger avec de vraies données.
+# dépôt jetable, jamais data/
 VOTE_HOME="$ROOT/.test/demo-multi"
 export VOTE_HOME
 rm -rf "$VOTE_HOME"
@@ -40,7 +36,7 @@ NOM_VOTE="Langages"
 QUESTION="Quel langage utiliser pour le projet ?"
 PROPOSITIONS=(Shell Awk Python C)
 
-# Réponses préparées : un votant sur deux choisit plusieurs propositions.
+# réponses préparées
 REPONSES=("1 2" "3" "1" "2 3" "4" "1 3" "2" "1 4")
 PRENOMS=(alice bob chloe dave emma farid gina hugo)
 
@@ -62,7 +58,7 @@ titre "2. $NB personnes votent (une commande par personne)"
 i=1
 while [ "$i" -le "$NB" ]; do
     nom=${PRENOMS[$(((i - 1) % ${#PRENOMS[@]}))]}
-    # si plus de votants que de prénoms, on suffixe pour rester unique
+    # suffixe si plus de votants que de prénoms
     [ "$i" -gt "${#PRENOMS[@]}" ] && nom="$nom$i"
     rep=${REPONSES[$(((i - 1) % ${#REPONSES[@]}))]}
 

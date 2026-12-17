@@ -1,8 +1,5 @@
 #!/bin/bash
-# =============================================================================
-#  newvote - création d'un vote : nom, question, propositions, type, date de fin.
-#  Identifiant et nom attribués sous verrou exclusif (pas de doublon).
-# =============================================================================
+# newvote - créer un vote
 
 set -u
 . "$(dirname "$0")/../lib.sh"
@@ -20,7 +17,7 @@ lettres, chiffres, '.', '-' ou '_'.
 EOF
 }
 
-# Ctrl-C pendant la saisie : pas de vote à moitié créé.
+# Ctrl-C : on supprime le vote en cours
 CREATED=""
 nettoyer() {
     unlock
@@ -44,7 +41,6 @@ esac
 msg ""
 info "── Nouveau vote ──"
 
-# --- nom ---------------------------------------------------------------------
 while :; do
     demander "Nom du vote (lettres, chiffres, . _ -) : " nom
     if ! valid_name "$nom"; then
@@ -58,7 +54,6 @@ while :; do
     break
 done
 
-# --- question ----------------------------------------------------------------
 while :; do
     demander "Question : " question
     if [ -z "$question" ]; then
@@ -72,7 +67,6 @@ while :; do
     break
 done
 
-# --- propositions ------------------------------------------------------------
 while :; do
     demander "Nombre de propositions (2 à $MAX_PROP) : " nprop
     case $nprop in
@@ -104,7 +98,6 @@ while [ "$i" -le "$nprop" ]; do
     i=$((i + 1))
 done
 
-# --- type --------------------------------------------------------------------
 while :; do
     demander "Type de vote — u = choix unique, m = choix multiple [u] : " rep
     case ${rep:-u} in
@@ -114,7 +107,6 @@ while :; do
     esac
 done
 
-# --- date de fin -------------------------------------------------------------
 fin=""
 while :; do
     ask_fin fin
@@ -124,10 +116,9 @@ while :; do
 done
 creation=$(date +%s)
 
-# --- création sous verrou exclusif -------------------------------------------
 lock_ex
 
-# revérification de l'unicité du nom maintenant qu'on est seul à écrire
+# revérifier le nom sous verrou
 if [ -n "$(vote_id_by_name "$nom")" ]; then
     unlock
     die "un vote nommé « $nom » a été créé entre-temps."
@@ -142,7 +133,7 @@ if ! mkdir -p "$dir" 2>/dev/null; then
     die "impossible de créer le répertoire du vote ($dir)"
 fi
 
-# même groupe que le dépôt, setgid : modifiable par le groupe
+# même groupe que le dépôt (setgid)
 chgrp --reference="$VOTE_HOME" "$dir" 2>/dev/null || true
 chmod 2775 "$dir" 2>/dev/null || true
 
@@ -150,7 +141,7 @@ printf '%s\n' "${props[@]}" >"$dir/propositions"
 : >"$dir/reponses"
 meta_ecrire "$dir/meta" "$VOTER" "$question" "$creation" "$fin" "$type" "ouvert"
 
-# index en dernier : jamais de vote annoncé mais incomplet
+# index en dernier : pas de vote incomplet visible
 printf '%s;%s\n' "$id" "$nom" >>"$INDEX"
 
 CREATED=""
@@ -158,7 +149,6 @@ unlock
 
 journal newvote "$id"
 
-# --- récapitulatif -----------------------------------------------------------
 msg ""
 ok "Vote n°$id « $nom » créé."
 msg "${C_D}  question  :${C_0} $question"

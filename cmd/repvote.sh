@@ -1,9 +1,5 @@
 #!/bin/bash
-# =============================================================================
-#  repvote [-m] <idvote|nom> <choix> [...]  - participation à un vote.
-#  Vote ouvert, choix existants, un seul choix si vote unique, un vote par
-#  utilisateur (-m pour modifier). « Vérifier puis écrire » sous verrou.
-# =============================================================================
+# repvote [-m] <vote> <choix...> - répondre, -m pour modifier sa réponse
 
 set -u
 . "$(dirname "$0")/../lib.sh"
@@ -43,8 +39,7 @@ nom=$(vote_name "$VOTE_ID")
 type=$(meta_get "$VOTE_DIR/meta" type)
 nprop=$(awk 'NF' "$VOTE_DIR/propositions" | wc -l | tr -d ' ')
 
-# --- validation des choix ----------------------------------------------------
-# Choix invalides refusés avant le verrou (inutile de bloquer les autres).
+# refusés avant le verrou
 choix=()
 for c in "$@"; do
     case $c in
@@ -57,7 +52,6 @@ for c in "$@"; do
         err "choix hors bornes : $c (ce vote propose $nprop propositions)."
         exit 1
     fi
-    # dédoublonnage
     deja=0
     for d in "${choix[@]+"${choix[@]}"}"; do
         [ "$d" = "$c" ] && deja=1
@@ -75,13 +69,12 @@ if [ "$type" = unique ] && [ ${#choix[@]} -gt 1 ]; then
     exit 1
 fi
 
-# tri numérique, écriture au format « 1,3 »
+# format 1,3 trié
 chaine=$(printf '%s\n' "${choix[@]}" | sort -n | paste -sd, -)
 
-# --- section critique --------------------------------------------------------
 lock_ex
 
-# l'état est revérifié sous verrou : le vote a pu être clos entre-temps
+# état revérifié sous verrou
 etat=$(vote_etat "$VOTE_DIR")
 if [ "$etat" != ouvert ]; then
     unlock
@@ -109,8 +102,7 @@ if [ "$deja_repondu" = 0 ] && [ "$modifie" = 1 ]; then
 fi
 
 if [ "$deja_repondu" = 1 ]; then
-    # remplacement : réécriture sans la ligne du votant, puis ajout ; mv final
-    # atomique pour les lecteurs.
+    # -m : réécriture sans la ligne de l'utilisateur, puis mv
     tmp=$(mktemp "$VOTE_DIR/reponses.XXXXXX") || { unlock; die "écriture impossible."; }
     awk -F';' -v u="$VOTER" '$1 != u' "$VOTE_DIR/reponses" >"$tmp"
     printf '%s;%s\n' "$VOTER" "$chaine" >>"$tmp"
@@ -123,7 +115,6 @@ unlock
 
 journal repvote "$VOTE_ID"
 
-# --- confirmation ------------------------------------------------------------
 msg ""
 if [ "$modifie" = 1 ] && [ "$deja_repondu" = 1 ]; then
     ok "Réponse modifiée pour le vote n°$VOTE_ID « $nom »."

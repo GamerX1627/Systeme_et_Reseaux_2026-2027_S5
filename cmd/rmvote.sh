@@ -1,8 +1,5 @@
 #!/bin/bash
-# =============================================================================
-#  rmvote <idvote|nom> - suppression, réservée à l'auteur, après confirmation.
-#  Répertoire et ligne d'index supprimés ; le journal garde la trace.
-# =============================================================================
+# rmvote <vote> - supprimer un vote (auteur, avec confirmation)
 
 set -u
 . "$(dirname "$0")/../lib.sh"
@@ -36,7 +33,7 @@ if ! require_auteur "$VOTE_DIR"; then
     exit 1
 fi
 
-# Avertissement : suppression définitive, réponses comprises.
+# suppression définitive, réponses comprises
 msg ""
 msg "${C_B}Suppression du vote n°$VOTE_ID « $nom »${C_0}"
 msg "${C_D}  question :${C_0} $question"
@@ -50,7 +47,7 @@ fi
 
 lock_ex
 
-# revérification sous verrou (supprimé entre-temps ?)
+# revérifier sous verrou
 if ! vote_existe "$VOTE_ID"; then
     unlock
     die "ce vote n'existe plus."

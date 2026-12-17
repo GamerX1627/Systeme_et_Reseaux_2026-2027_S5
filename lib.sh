@@ -1,11 +1,7 @@
 #!/bin/bash
-# =============================================================================
-#  lib.sh - bibliothèque commune : chemins, verrous, journal, meta, dates, LaTeX
-#  Chargée par runvote et par chaque commande ; aucune sortie à elle seule.
-# =============================================================================
+# lib.sh - fonctions communes : verrous, journal, meta, dates, LaTeX
 
-# --- Configuration -----------------------------------------------------------
-# Dépôt : data/ du projet par défaut, ou $VOTE_HOME (répertoire de groupe).
+# dépôt : data/ par défaut, sinon $VOTE_HOME
 PROJECT_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 VOTE_HOME=${VOTE_HOME:-$PROJECT_ROOT/data}
 INDEX=$VOTE_HOME/index          # (id;nom) : source de vérité des noms
@@ -14,15 +10,12 @@ LOGFILE=$VOTE_HOME/log          # (date;user;cmd;vote)
 LOCKFILE=$VOTE_HOME/.lock       # verrou unique du dépôt
 PDFDIR=$VOTE_HOME/rapports      # documents PDF produits par statvote/sysvote
 
-# L'utilisateur est identifié par $USER.
 VOTER=${USER:-$(id -un 2>/dev/null || echo inconnu)}
 
-# Fichiers modifiables par le groupe (664) : sinon un votant ne pourrait pas
-# répondre au vote d'un autre.
+# umask 002 : fichiers en 664, modifiables par le groupe
 umask 0002
 
-# --- Messages et couleurs ----------------------------------------------------
-# Couleurs seulement sur un terminal : les fichiers produits restent propres.
+# couleurs seulement si la sortie est un terminal
 if [ -t 1 ]; then
     C_B=$'\033[1m' C_D=$'\033[2m' C_R=$'\033[31m' C_V=$'\033[32m'
     C_J=$'\033[33m' C_C=$'\033[36m' C_0=$'\033[0m'
@@ -37,13 +30,11 @@ err()  { printf '%serreur : %s%s\n' "$C_R" "$*" "$C_0" >&2; }
 die()  { err "$@"; exit 1; }
 ok()   { printf '%s%s%s\n' "$C_V" "$*" "$C_0"; }
 
-# --- Initialisation du dépôt -------------------------------------------------
-# Idempotent : appelé par runvote et par chaque commande.
 vote_init() {
     if [ ! -d "$VOTE_HOME" ]; then
         mkdir -p "$VOTE_HOME" 2>/dev/null ||
             die "impossible de créer le dépôt $VOTE_HOME"
-        # bit setgid + écriture groupe : répertoire partagé entre utilisateurs
+        # setgid : le groupe peut écrire
         chmod 2775 "$VOTE_HOME" 2>/dev/null || true
     fi
     mkdir -p "$PDFDIR" 2>/dev/null || die "impossible de créer $PDFDIR"
@@ -53,9 +44,7 @@ vote_init() {
     [ -e "$LOCKFILE" ]   || : > "$LOCKFILE"
 }
 
-# --- Verrouillage (lecteurs / rédacteurs) ------------------------------------
-# Un verrou sur tout le dépôt (.lock, descripteur 9) : exclusif pour écrire,
-# partagé pour lire.
+# verrou global .lock (fd 9) : -x pour écrire, -s pour lire
 _LOCK=0
 
 lock_ex() {
@@ -77,10 +66,8 @@ unlock() {
     _LOCK=0
 }
 
-# --- Journal d'activité (fonctionnalité supplémentaire) ----------------------
-# Format : date;utilisateur;commande;vote (date en secondes epoch, vote ou -).
-# Prend le verrou s'il n'est pas déjà tenu ; sinon écrit directement (on est
-# déjà en section critique, un second verrou du même processus bloquerait).
+# format : date;utilisateur;commande;vote
+# si le processus tient déjà le verrou, écrit directement
 _journal_append() {
     printf '%s;%s;%s;%s\n' "$(date +%s)" "$VOTER" "$1" "${2:--}" >>"$LOGFILE"
 }
@@ -98,8 +85,7 @@ journal() {
     exec 8>&-
 }
 
-# --- Accès aux votes ---------------------------------------------------------
-# <idvote|nom> : un numérique est un identifiant, le reste un nom unique.
+# <idvote|nom> : un nombre est un id, sinon un nom
 vote_dir()  { printf '%s/%s\n' "$VOTE_HOME" "$1"; }
 vote_meta() { printf '%s/%s/meta\n' "$VOTE_HOME" "$1"; }
 
@@ -111,7 +97,6 @@ vote_name() { # $1 id -> nom (vide si absent)
     awk -F';' -v i="$1" '$1==i { print $2; exit }' "$INDEX" 2>/dev/null
 }
 
-# Le vote existe (répertoire + meta).
 vote_existe() { [ -n "${1:-}" ] && [ -f "$(vote_meta "$1")" ]; }
 
 resolve_vote() { # $1 = identifiant ou nom ; positionne VOTE_ID et VOTE_DIR
@@ -130,14 +115,13 @@ resolve_vote() { # $1 = identifiant ou nom ; positionne VOTE_ID et VOTE_DIR
     VOTE_DIR=$(vote_dir "$id")
 }
 
-# Champ d'un meta (clé=valeur), découpe sur le premier '='.
+# lit une clé du meta (clé=valeur)
 meta_get() { # $1 fichier, $2 clé
     [ -f "$1" ] || return 1
     awk -v k="$2" 'index($0, k"=") == 1 { print substr($0, length(k) + 2); exit }' "$1"
 }
 
-# Écrit un champ meta (sous verrou) : réécriture puis mv, jamais de fichier
-# tronqué pour un lecteur.
+# écrit une clé du meta (sous verrou) : tmp + mv
 meta_set() { # $1 fichier, $2 clé, $3 valeur
     local f=$1 k=$2 tmp
     [ -f "$f" ] || return 1
@@ -154,7 +138,7 @@ meta_set() { # $1 fichier, $2 clé, $3 valeur
     mv -f "$tmp" "$f"
 }
 
-# Écrit un meta complet, champs dans un ordre stable.
+# écrit le meta complet
 meta_ecrire() { # $1 fichier, $2 auteur, $3 question, $4 création, $5 fin, $6 type, $7 état
     {
         printf 'auteur=%s\n'   "$2"
@@ -166,7 +150,7 @@ meta_ecrire() { # $1 fichier, $2 auteur, $3 question, $4 création, $5 fin, $6 t
     } >"$1"
 }
 
-# Nouvel identifiant, sous verrou.
+# nouvel id (sous verrou)
 alloc_vote_id() {
     local id
     id=$(head -n 1 "$NEXTID_FILE" 2>/dev/null)
@@ -175,22 +159,18 @@ alloc_vote_id() {
     printf '%s\n' "$id"
 }
 
-# Retire un vote de l'index.
 index_retirer() { # $1 id
     local tmp
     tmp=$(mktemp "$INDEX.XXXXXX" 2>/dev/null) || return 1
     awk -F';' -v i="$1" '$1 != i' "$INDEX" >"$tmp" && mv -f "$tmp" "$INDEX"
 }
 
-# Nombre de votants.
 nb_votants() { # $1 répertoire du vote
     [ -s "$1/reponses" ] || { printf '0\n'; return 0; }
     awk 'NF' "$1/reponses" | wc -l | tr -d ' '
 }
 
-# --- État et droits ----------------------------------------------------------
-# ouvert : participation possible ; ferme : clos par l'auteur ; termine : date
-# de fin dépassée.
+# ouvert / ferme / termine (date de fin dépassée)
 vote_etat() { # $1 répertoire du vote
     local etat fin
     etat=$(meta_get "$1/meta" etat)
@@ -204,7 +184,6 @@ vote_etat() { # $1 répertoire du vote
     fi
 }
 
-# Libellé de l'état.
 etat_libelle() { # $1 état
     case $1 in
         ouvert)  printf 'ouvert' ;;
@@ -214,7 +193,6 @@ etat_libelle() { # $1 état
     esac
 }
 
-# Refuse toute modification réservée à l'auteur.
 require_auteur() { # $1 répertoire
     local a
     a=$(meta_get "$1/meta" auteur)
@@ -227,8 +205,6 @@ require_auteur() { # $1 répertoire
 
 a_des_reponses() { [ -s "$1/reponses" ]; }
 
-# --- Saisies -----------------------------------------------------------------
-# Invites sur stderr, réponses sur stdin : interactif et scriptable.
 ask() { # $1 invite, $2 nom de variable à positionner
     local _rep
     printf '%s' "$1" >&2
@@ -247,7 +223,7 @@ confirm() { # $1 question -> 0 si oui
     return 1
 }
 
-# Nom utilisable en argument : sans espace ni ';', et pas purement numérique.
+# nom de vote valide : pas d'espace, pas de ';', pas un nombre
 valid_name() { # $1 nom
     local n=${1:-}
     [ -n "$n" ] || return 1
@@ -262,7 +238,6 @@ valid_name() { # $1 nom
     esac
 }
 
-# Refuse le séparateur ';'.
 sans_point_virgule() { # $1 texte
     case ${1:-} in
         *';'*) return 1 ;;
@@ -270,8 +245,7 @@ sans_point_virgule() { # $1 texte
     return 0
 }
 
-# --- Dates -------------------------------------------------------------------
-# Stockées en secondes epoch, saisies et affichées au format français.
+# dates en secondes epoch, affichées en JJ/MM/AAAA
 to_epoch() { # $1 JJ/MM/AAAA, $2 HH:MM -> epoch sur stdout, échec sinon
     local d=${1:-} h=${2:-00:00} j m a hh mm t
     [[ $d =~ ^([0-9]{1,2})/([0-9]{1,2})/([0-9]{4})$ ]] || return 1
@@ -284,14 +258,14 @@ to_epoch() { # $1 JJ/MM/AAAA, $2 HH:MM -> epoch sur stdout, échec sinon
 
     t=$(date -d "$(printf '%04d-%02d-%02d %02d:%02d' "$a" "$m" "$j" "$hh" "$mm")" +%s 2>/dev/null) || return 1
 
-    # aller-retour : rejette les dates inexistantes (31/02)
+    # aller-retour : 31/02 refusé
     [ "$(date -d "@$t" '+%d/%m/%Y %H:%M' 2>/dev/null)" = \
       "$(printf '%02d/%02d/%04d %02d:%02d' "$j" "$m" "$a" "$hh" "$mm")" ] || return 1
     printf '%s\n' "$t"
 }
 
-# Date de fin : JJ/MM/AAAA + HH:MM, avec défauts.
-# Retour : 0 acceptée, 1 invalide (réessayer), 2 fin de saisie (abandonner).
+# date de fin : JJ/MM/AAAA + HH:MM
+# retour : 0 ok, 1 invalide, 2 fin de saisie
 ask_fin() { # $1 nom de variable recevant l'epoch
     local jj hh t def_j def_h
     def_j=$(date -d '+7 days' '+%d/%m/%Y')
@@ -319,7 +293,7 @@ fmt_jour() { # $1 epoch -> JJ/MM/AAAA
     date -d "@$1" '+%d/%m/%Y' 2>/dev/null || printf '?'
 }
 
-# Filtre de période JJ/MM/AAAA-JJ/MM/AAAA -> affiche "debut fin" sur stdout.
+# période JJ/MM/AAAA-JJ/MM/AAAA -> "debut fin"
 parse_periode() { # $1 période, -> "debut fin" ou échec
     local p=${1:-} d1 d2
     [[ $p =~ ^([0-9]{1,2}/[0-9]{1,2}/[0-9]{4})-([0-9]{1,2}/[0-9]{1,2}/[0-9]{4})$ ]] || return 1
@@ -329,9 +303,7 @@ parse_periode() { # $1 période, -> "debut fin" ou échec
     printf '%s %s\n' "$d1" "$d2"
 }
 
-# --- Échappement LaTeX -------------------------------------------------------
-# Neutralise les caractères actifs (& % $ # _ { } ~ ^) des textes saisis ;
-# octet par octet pour ne pas casser l'UTF-8.
+# échappe & % $ # _ { } ~ ^ (octet par octet, pour l'UTF-8)
 latex_escape() {
     TXT=${1:-} awk 'BEGIN {
         s = ENVIRON["TXT"]; out = ""; n = length(s)
@@ -349,9 +321,7 @@ latex_escape() {
     }'
 }
 
-# --- Génération de PDF (statvote / sysvote) ----------------------------------
-# Compilation dans un répertoire temporaire du dépôt, puis copie du PDF : les
-# fichiers auxiliaires de LaTeX ne traînent pas.
+# compile dans un dossier temporaire du dépôt puis copie le PDF
 latex_produire() { # $1 fichier .tex source, $2 fichier .pdf destination
     local src=$1 dst=$2 dir
     if ! command -v pdflatex >/dev/null 2>&1; then
@@ -377,7 +347,6 @@ latex_produire() { # $1 fichier .tex source, $2 fichier .pdf destination
     return 0
 }
 
-# En-tête commun des documents produits.
 latex_debut() { # $1 titre, $2 sous-titre
     cat <<'LATEX'
 \documentclass[11pt,a4paper]{article}

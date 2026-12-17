@@ -1,8 +1,5 @@
 #!/bin/bash
-# =============================================================================
-#  resultvote <idvote|nom> - voix, pourcentage et histogramme par proposition.
-#  Lecture seule : verrou partagé.
-# =============================================================================
+# resultvote <vote> - voix, pourcentage et histogramme
 
 set -u
 . "$(dirname "$0")/../lib.sh"
@@ -50,8 +47,7 @@ if [ "$nb" -eq 0 ]; then
     exit 0
 fi
 
-# Une passe awk : libellés (propositions) puis voix (reponses). La barre est
-# calculée après le maximum, pour rester proportionnelle.
+# lit propositions puis reponses ; barre proportionnelle au max
 resultats=$(
     awk -F';' -v largeur="$LARGEUR_BARRE" '
         FNR == NR { n++; prop[n] = $0; next }
@@ -84,7 +80,6 @@ unlock
 
 journal resultvote "$VOTE_ID"
 
-# --- affichage ---------------------------------------------------------------
 msg ""
 msg "${C_B}Vote n°$VOTE_ID — $nom${C_0}   ${C_D}($(etat_libelle "$etat"), fin $(fmt_date "$fin"))${C_0}"
 msg ""
@@ -100,7 +95,7 @@ while IFS=$'\t' read -r num voix pct longueur libelle; do
             ;;
     esac
 
-    # troncature du libellé pour garder les colonnes alignées
+    # tronque les libellés trop longs
     if [ "${#libelle}" -gt "$LARGEUR_LIBELLE" ]; then
         libelle="${libelle:0:$((LARGEUR_LIBELLE - 1))}…"
     fi

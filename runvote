@@ -1,8 +1,5 @@
 #!/bin/bash
-# =============================================================================
-#  runvote - interface : menu numéroté, puis exécution de la commande choisie.
-#  Invite « vote> » par l'entrée 12 du menu, ou directement avec « runvote -s ».
-# =============================================================================
+# runvote - menu + invite vote> (-s : invite seule)
 
 set -u
 SELF_DIR=$(cd "$(dirname "$0")" && pwd)
@@ -10,13 +7,10 @@ SELF_DIR=$(cd "$(dirname "$0")" && pwd)
 
 vote_init
 
-# --- Outils d'affichage ------------------------------------------------------
-# Affiche une entrée du menu, alignée sur la largeur du numéro.
 _entree() { # $1 numéro, $2 libellé
     printf '   %s%2s)%s %s\n' "$C_C" "$1" "$C_0" "$2"
 }
 
-# Affiche une ligne d'aide alignée (mode ligne de commande).
 _ligne_aide() { # $1 commande, $2 description
     local pad=$((30 - ${#1}))
     [ "$pad" -lt 1 ] && pad=1
@@ -49,8 +43,6 @@ aide() {
     msg ""
 }
 
-# --- Saisies du menu ---------------------------------------------------------
-# Invites sur la sortie standard (celles des commandes vont sur stderr).
 lire() { # $1 invite, $2 nom de variable
     local _rep
     printf '%s' "$1"
@@ -66,7 +58,7 @@ pause() {
     printf '\n'
 }
 
-# Exécute une commande en laissant Ctrl-C l'interrompre sans tuer le menu.
+# lance la commande ; Ctrl-C ne tue que la commande
 executer() {
     trap '' INT
     "$@"
@@ -75,7 +67,7 @@ executer() {
     return $rc
 }
 
-# Liste compacte des votes, utilisée avant de demander une référence.
+# liste des votes pour le menu
 lister_votes_court() {
     local pris=0 id ids nom etat nb
     ids=$(cut -d';' -f1 "$INDEX" 2>/dev/null | sort -n)
@@ -98,7 +90,6 @@ lister_votes_court() {
     return 0
 }
 
-# Demande la référence d'un vote ; positionne VOTE_REF. Renvoie 1 si annulé.
 choisir_vote() {
     local ref
     msg ""
@@ -113,7 +104,6 @@ choisir_vote() {
     return 0
 }
 
-# --- Actions du menu ---------------------------------------------------------
 m_newvote() {
     executer "$SELF_DIR/cmd/newvote.sh"
 }
@@ -127,7 +117,7 @@ m_repvote() { # $1 = "-m" pour modifier une réponse
     local mode=${1:-} choix
     choisir_vote || return 0
 
-    # Affiche le vote (propositions, réponse en cours) avant la saisie.
+    # montrer le vote avant de demander les choix
     executer "$SELF_DIR/cmd/catvote.sh" "$VOTE_REF" || return 0
 
     if [ "$mode" = "-m" ]; then
@@ -136,7 +126,7 @@ m_repvote() { # $1 = "-m" pour modifier une réponse
         lire "  Choix (numéros, séparés par des espaces) : " choix || return 1
     fi
 
-    # tolérance : « 1,2 » est accepté comme « 1 2 »
+    # 1,2 accepté comme 1 2
     choix=${choix//,/ }
     choix=$(printf '%s' "$choix" | tr -s ' ' ' ')
     choix=${choix# }
@@ -147,7 +137,7 @@ m_repvote() { # $1 = "-m" pour modifier une réponse
         return 0
     fi
 
-    # shellcheck disable=SC2086  (découpage volontaire de la saisie en arguments)
+    # shellcheck disable=SC2086
     executer "$SELF_DIR/cmd/repvote.sh" ${mode:+$mode} "$VOTE_REF" $choix
 }
 
@@ -205,7 +195,6 @@ m_sysvote() {
     fi
 }
 
-# --- Menu principal ----------------------------------------------------------
 afficher_menu() {
     msg ""
     msg "${C_B}  Que voulez-vous faire ?${C_0}"
@@ -258,7 +247,6 @@ menu() {
     done
 }
 
-# --- Mode ligne de commande (invite « vote> ») -------------------------------
 boucle_commandes() {
     msg ""
     msg "${C_D}  mode ligne de commande — tapez « aide » ou « menu » pour revenir.${C_0}"
@@ -294,7 +282,7 @@ boucle_commandes() {
             continue
         fi
 
-        # le père ignore Ctrl-C pendant la commande : le fils la nettoie et sort.
+        # le père ignore Ctrl-C pendant la commande
         trap '' INT
         "$SELF_DIR/cmd/$cmd.sh" "${args[@]+"${args[@]}"}"
         rc=$?
@@ -304,12 +292,10 @@ boucle_commandes() {
     done
 }
 
-# --- Point d'entrée ----------------------------------------------------------
 trap 'printf "\n"' INT
 
 case ${1:-} in
     -s | --shell | --commandes)
-        # accès direct à l'invite, sans passer par le menu
         boucle_commandes
         ;;
     -h | --help)

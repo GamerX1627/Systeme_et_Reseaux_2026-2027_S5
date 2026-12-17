@@ -1,9 +1,5 @@
 #!/bin/bash
-# =============================================================================
-#  sysvote [JJ/MM/AAAA-JJ/MM/AAAA] - PDF de synthèse : votes, votants, actions,
-#  répartition par commande, par utilisateur et par jour.
-#  Les votes supprimés sont comptés d'après le journal.
-# =============================================================================
+# sysvote [JJ/MM/AAAA-JJ/MM/AAAA] - PDF de statistiques générales
 
 set -u
 . "$(dirname "$0")/../lib.sh"
@@ -36,7 +32,6 @@ fi
 
 lock_sh
 
-# --- inventaire --------------------------------------------------------------
 ids=$(cut -d';' -f1 "$INDEX" 2>/dev/null | sort -n)
 nbvotes=0
 nbvotants=0
@@ -51,7 +46,7 @@ for id in $ids; do
     nbvotants=$((nbvotants + $(awk 'NF' "$VOTE_HOME/$id/reponses" | wc -l)))
 done
 
-# votants distincts, tous votes confondus
+# votants distincts
 if [ "$nbvotes" -gt 0 ]; then
     votants_uniques=$(
         for id in $ids; do
@@ -62,18 +57,17 @@ else
     votants_uniques=0
 fi
 
-# votes supprimés : une action rmvote dont le vote n'existe plus
+# votes supprimés (journal)
 supprimes=$(awk -F';' -v a="$d1" -v b="$d2" '
     $3 == "rmvote" && $1 + 0 >= a + 0 && $1 + 0 <= b + 0 { v[$4] = 1 }
     END { for (k in v) n++; print n + 0 }
 ' "$LOGFILE")
 
-# actions du journal dans la période
+# actions de la période
 actions_total=$(awk -F';' -v a="$d1" -v b="$d2" '
     $1 + 0 >= a + 0 && $1 + 0 <= b + 0 { n++ } END { print n + 0 }
 ' "$LOGFILE")
 
-# --- agrégations -------------------------------------------------------------
 par_cmd=$(awk -F';' -v a="$d1" -v b="$d2" '
     $1 + 0 >= a + 0 && $1 + 0 <= b + 0 { c[$3]++ }
     END { for (k in c) printf "%s\t%d\n", k, c[k] }
@@ -89,7 +83,6 @@ par_jour=$(awk -F';' -v a="$d1" -v b="$d2" '
     END { for (k in c) printf "%s\t%d\n", k, c[k] }
 ' "$LOGFILE" | sort -t/ -k3,3n -k2,2n -k1,1n)
 
-# --- document ----------------------------------------------------------------
 base="$PDFDIR/sysvote-$(date +%Y%m%d-%H%M%S)"
 tex="$base.tex"
 pdf="$base.pdf"
@@ -113,7 +106,6 @@ latex_debut "Statistiques du système de vote" "$per_lib" >>"$tex"
     printf '\n\\vspace{10pt}\n'
 } >>"$tex"
 
-# --- activité par commande ---------------------------------------------------
 if [ -n "$par_cmd" ]; then
     {
         printf '%s\n' '\section*{Activité par commande}'
@@ -128,7 +120,6 @@ if [ -n "$par_cmd" ]; then
     printf '\n\\vspace{10pt}\n' >>"$tex"
 fi
 
-# --- activité par utilisateur ------------------------------------------------
 if [ -n "$par_user" ]; then
     {
         printf '%s\n' '\section*{Utilisateurs les plus actifs}'
@@ -143,7 +134,6 @@ if [ -n "$par_user" ]; then
     printf '\n\\vspace{10pt}\n' >>"$tex"
 fi
 
-# --- activité par jour -------------------------------------------------------
 if [ -n "$par_jour" ]; then
     {
         printf '%s\n' '\section*{Activité par jour}'
@@ -158,7 +148,6 @@ if [ -n "$par_jour" ]; then
     printf '\n\\vspace{10pt}\n' >>"$tex"
 fi
 
-# --- détail des votes --------------------------------------------------------
 if [ "$nbvotes" -gt 0 ]; then
     {
         printf '%s\n' '\section*{Votes}'

@@ -1,8 +1,5 @@
 #!/bin/bash
-# =============================================================================
-#  jeu_de_test.sh [-v]  - tests automatiques (succès et refus attendus).
-#  Dépôt jetable .test/jeu ; code de retour non nul si un test échoue.
-# =============================================================================
+# jeu_de_test.sh [-v] - tests automatiques, dépôt jetable .test/jeu
 
 set -u
 
@@ -35,8 +32,7 @@ echoue() {
 
 titre() { printf '\n%s%s%s\n' "$B" "$1" "$N"; }
 
-# --- Outils ------------------------------------------------------------------
-# Exécute une commande : sortie dans SORTIE (stdout+stderr), code dans CODE.
+# exécute une commande : SORTIE et CODE
 executer() {
     SORTIE=$("$@" 2>&1)
     CODE=$?
@@ -44,7 +40,6 @@ executer() {
     return 0
 }
 
-# Vérifie que la sortie contient un fragment.
 contient() { # $1 description, $2 fragment attendu
     case $SORTIE in
         *"$2"*) reussi "$1" ;;
@@ -52,12 +47,10 @@ contient() { # $1 description, $2 fragment attendu
     esac
 }
 
-# Vérifie que la commande a réussi.
 reussite() { # $1 description
     if [ "$CODE" -eq 0 ]; then reussi "$1"; else echoue "$1" "code $CODE — $SORTIE"; fi
 }
 
-# Vérifie que la commande a échoué.
 echec() { # $1 description
     if [ "$CODE" -ne 0 ]; then reussi "$1"; else echoue "$1" "la commande aurait dû échouer"; fi
 }
@@ -66,7 +59,7 @@ egal() { # $1 description, $2 attendu, $3 obtenu
     if [ "$2" = "$3" ]; then reussi "$1"; else echoue "$1" "attendu « $2 », obtenu « $3 »"; fi
 }
 
-# Crée un vote en alimentant l'entrée standard de newvote.
+# crée un vote via stdin de newvote
 creer_vote() { # $1 nom, $2 question, $3 type, $4 date, $5 heure, $6... propositions
     local nom=$1 question=$2 type=$3 d=$4 h=$5
     shift 5
@@ -77,10 +70,9 @@ creer_vote() { # $1 nom, $2 question, $3 type, $4 date, $5 heure, $6... proposit
     } | "$ROOT/cmd/newvote.sh"
 }
 
-# Nombre de lignes d'un fichier, 0 si absent.
+# nombre de lignes (0 si absent)
 lignes() { [ -f "$1" ] && awk 'NF' "$1" | wc -l | tr -d ' ' || printf '0'; }
 
-# --- Remise à zéro -----------------------------------------------------------
 rm -rf "$VOTE_HOME"
 mkdir -p "$VOTE_HOME"
 
@@ -184,7 +176,7 @@ executer "$ROOT/cmd/repvote.sh" "$id3" 1
 echec "un vote clos n'accepte plus de réponse"
 contient "le refus mentionne la clôture" "clos"
 
-# vote dont la date de fin est dépassée (état forcé pour le test)
+# date de fin forcée dans le passé
 SORTIE=$(creer_vote "Perime" "Question périmée ?" u 31/12/2026 12:00 A B 2>&1)
 id4=$(awk -F';' '$2=="Perime"{print $1}' "$VOTE_HOME/index")
 sed -i 's/^fin=.*/fin=1000/' "$VOTE_HOME/$id4/meta"
@@ -325,8 +317,7 @@ CODE=$?
 reussite "une action du menu s'exécute (lsvote)"
 contient "l'action du menu produit sa sortie" "aucun vote"
 
-# répondre depuis le menu : les propositions doivent être affichées avant la
-# saisie des numéros (sinon on choisit à l'aveugle)
+# menu repvote : propositions affichées avant les choix
 idp=$(awk -F';' '$2 == "Parallele2" { print $1 }' "$VOTE_HOME/index")
 SORTIE=$(printf "3\n$idp\n1\nq\n" | "$ROOT/runvote" 2>&1)
 CODE=$?
@@ -354,9 +345,7 @@ contient "la démo montre le refus du double vote" "déjà répondu"
 contient "la démo produit un PDF" "PDF généré"
 contient "la démo se termine" "Scénario terminé"
 
-# =============================================================================
-#  Bilan
-# =============================================================================
+# bilan
 printf '\n%s%s%s\n' "$B" "────────────────────────────────────────" "$N"
 if [ "$KO" -eq 0 ]; then
     printf '  %s%d test(s) réussi(s)%s\n' "$B$V" "$OK" "$N"

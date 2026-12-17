@@ -1,9 +1,5 @@
 #!/bin/bash
-# =============================================================================
-#  lsvote <utilisateur|motif> - votes d'un auteur, ou recherche par motif dans
-#  le nom et la question. Un argument qui est l'auteur d'un vote est traité
-#  comme un auteur, sinon comme un motif. Lecture seule : verrou partagé.
-# =============================================================================
+# lsvote <auteur|motif> - votes d'un auteur ou recherche dans nom/question
 
 set -u
 . "$(dirname "$0")/../lib.sh"
@@ -30,11 +26,9 @@ arg=$1
 
 lock_sh
 
-# --- les identifiants, dans l'ordre croissant ---------------------------------
 ids=$(cut -d';' -f1 "$INDEX" 2>/dev/null | sort -n)
 
-# --- mode auteur ? -----------------------------------------------------------
-# auteur si « auteur=<arg> » dans un meta
+# auteur si auteur=<arg> dans un meta
 mode=motif
 for id in $ids; do
     if [ "$(meta_get "$VOTE_HOME/$id/meta" auteur)" = "$arg" ]; then
@@ -43,7 +37,6 @@ for id in $ids; do
     fi
 done
 
-# --- collecte -----------------------------------------------------------------
 lignes=()
 for id in $ids; do
     [ -f "$VOTE_HOME/$id/meta" ] || continue
@@ -57,7 +50,7 @@ for id in $ids; do
     if [ "$mode" = auteur ]; then
         [ "$auteur" = "$arg" ] || continue
     else
-        # recherche insensible à la casse dans le nom et dans la question
+        # recherche insensible à la casse, nom et question
         motif_min=$(printf '%s' "$arg" | tr '[:upper:]' '[:lower:]')
         nom_min=$(printf '%s' "$nom" | tr '[:upper:]' '[:lower:]')
         q_min=$(printf '%s' "$question" | tr '[:upper:]' '[:lower:]')
@@ -74,7 +67,6 @@ unlock
 
 journal lsvote "-"
 
-# --- affichage ---------------------------------------------------------------
 msg ""
 if [ "$mode" = auteur ]; then
     msg "${C_B}Votes de $arg${C_0}"

@@ -1,10 +1,5 @@
 #!/bin/bash
-# =============================================================================
-#  editvote <idvote|nom> - modification, réservée à l'auteur et seulement
-#  tant qu'aucune réponse n'est enregistrée.
-#  Saisie avant le verrou ; contrôle refait sous verrou (refus si une réponse
-#  est arrivée entre-temps).
-# =============================================================================
+# editvote <vote> - modifier un vote sans réponse (auteur seulement)
 
 set -u
 . "$(dirname "$0")/../lib.sh"
@@ -60,7 +55,6 @@ msg "${C_B}Modification du vote n°$VOTE_ID « $nom »${C_0}"
 msg "${C_D}  laissez vide pour conserver la valeur actuelle${C_0}"
 msg ""
 
-# --- question ----------------------------------------------------------------
 ask "Question [$question] : " nq || exit 1
 [ -n "$nq" ] || nq=$question
 while ! sans_point_virgule "$nq"; do
@@ -69,7 +63,6 @@ while ! sans_point_virgule "$nq"; do
     [ -n "$nq" ] || nq=$question
 done
 
-# --- propositions ------------------------------------------------------------
 nouvelles=("${anciennes[@]}")
 if confirm "Modifier les propositions ?"; then
     while :; do
@@ -94,7 +87,6 @@ if confirm "Modifier les propositions ?"; then
     done
 fi
 
-# --- type --------------------------------------------------------------------
 courant_type=$( [ "$type" = unique ] && printf 'u' || printf 'm' )
 while :; do
     ask "Type — u = choix unique, m = choix multiple [$courant_type] : " t
@@ -106,7 +98,6 @@ while :; do
     esac
 done
 
-# --- date de fin -------------------------------------------------------------
 reponse=""
 while [ -z "$reponse" ]; do
     ask "Nouvelle date de fin (JJ/MM/AAAA) [$(fmt_jour "$fin")] : " dj || exit 1
@@ -125,7 +116,6 @@ while [ -z "$reponse" ]; do
     reponse=1
 done
 
-# --- écriture sous verrou ----------------------------------------------------
 lock_ex
 
 if a_des_reponses "$VOTE_DIR"; then

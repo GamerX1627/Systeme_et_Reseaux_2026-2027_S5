@@ -1,9 +1,5 @@
 #!/bin/bash
-# =============================================================================
-#  closevote <idvote|nom> - clôture anticipée, réservée à l'auteur.
-#  meta passe à « ferme » : plus de réponse, mais le vote reste consultable.
-#  Contrôle de l'auteur et écriture dans la même section critique.
-# =============================================================================
+# closevote <vote> - clore un vote (auteur seulement)
 
 set -u
 . "$(dirname "$0")/../lib.sh"

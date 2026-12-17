@@ -1,8 +1,5 @@
 #!/bin/bash
-# =============================================================================
-#  catvote - contenu d'un vote : question, propositions numérotées, état.
-#  Lecture seule : verrou partagé.
-# =============================================================================
+# catvote <vote> - afficher la question, les propositions et l'état
 
 set -u
 . "$(dirname "$0")/../lib.sh"
@@ -38,14 +35,12 @@ etat=$(vote_etat "$VOTE_DIR")
 nvotants=$(nb_votants "$VOTE_DIR")
 mapfile -t props <"$VOTE_DIR/propositions"
 
-# réponse déjà enregistrée par cet utilisateur
 ma_reponse=$(awk -F';' -v u="$VOTER" '$1 == u { print $2; exit }' "$VOTE_DIR/reponses" 2>/dev/null)
 
 unlock
 
 journal catvote "$VOTE_ID"
 
-# --- affichage ---------------------------------------------------------------
 msg ""
 msg "${C_B}Vote n°$VOTE_ID — $nom${C_0}"
 msg "${C_D}  auteur    :${C_0} $auteur"
@@ -64,7 +59,7 @@ for p in "${props[@]}"; do
 done
 msg ""
 
-# Rappel de la réponse : utile avant « repvote -m ».
+# rappel de sa réponse
 if [ -n "$ma_reponse" ]; then
     printf '   %svotre réponse :%s ' "$C_J" "$C_0"
     premier=1

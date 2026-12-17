@@ -1,8 +1,5 @@
 #!/bin/bash
-# =============================================================================
-#  statvote <idvote|nom|utilisateur> [JJ/MM/AAAA-JJ/MM/AAAA] - PDF de statistiques.
-#  Un vote si l'argument est un identifiant ou un nom de vote, sinon un auteur.
-# =============================================================================
+# statvote <vote|auteur> [JJ/MM/AAAA-JJ/MM/AAAA] - PDF de statistiques
 
 set -u
 . "$(dirname "$0")/../lib.sh"
@@ -34,7 +31,6 @@ esac
 arg=$1
 periode=${2:-}
 
-# --- période -----------------------------------------------------------------
 d1=0
 d2=9999999999
 per_lib="depuis la création du système"
@@ -48,7 +44,7 @@ fi
 
 lock_sh
 
-# Identifiant ou nom de vote -> un vote ; sinon un utilisateur.
+# id ou nom de vote -> un vote ; sinon un utilisateur
 if [[ $arg =~ ^[0-9]+$ ]] || [ -n "$(vote_id_by_name "$arg")" ]; then
     resolve_vote "$arg"
     mode=vote
@@ -67,7 +63,6 @@ else
     fi
 fi
 
-# --- préparation du document -------------------------------------------------
 slug=$(printf '%s' "$arg" | tr -c 'A-Za-z0-9._-' '_')
 base="$PDFDIR/statvote-$slug-$(date +%Y%m%d-%H%M%S)"
 tex="$base.tex"
@@ -80,9 +75,7 @@ else
     latex_debut "Statistiques de l'utilisateur" "$(latex_escape "$arg")" >>"$tex"
 fi
 
-# =============================================================================
-#  Mode « vote »
-# =============================================================================
+# stats d'un vote
 if [ "$mode" = vote ]; then
     nom=$(vote_name "$VOTE_ID")
     question=$(meta_get "$VOTE_DIR/meta" question)
@@ -93,7 +86,7 @@ if [ "$mode" = vote ]; then
     etat=$(vote_etat "$VOTE_DIR")
     nb=$(nb_votants "$VOTE_DIR")
 
-    # participation enregistrée dans la période, d'après le journal
+    # votants de la période (journal)
     part_periode=$(awk -F';' -v id="$VOTE_ID" -v a="$d1" -v b="$d2" '
         $3 == "repvote" && $4 == id && $1 + 0 >= a + 0 && $1 + 0 <= b + 0 { u[$2] = 1 }
         END { n = 0; for (k in u) n++; print n }
@@ -117,7 +110,7 @@ if [ "$mode" = vote ]; then
     if [ "$nb" -eq 0 ]; then
         printf '%s\n' "\\noindent Aucune réponse n'a encore été enregistrée pour ce vote.\\par" >>"$tex"
     else
-        # Une voix par proposition ; pourcentage sur le nombre de votants.
+        # une voix par proposition, % sur les votants
         resultats=$(
             awk -F';' '
                 FNR == NR { n++; prop[n] = $0; next }
@@ -177,9 +170,7 @@ if [ "$mode" = vote ]; then
     fi
 fi
 
-# =============================================================================
-#  Mode « utilisateur »
-# =============================================================================
+# stats d'un utilisateur
 if [ "$mode" = utilisateur ]; then
     nbvotes=0
     nbvotants_total=0
@@ -231,7 +222,6 @@ if [ "$mode" = utilisateur ]; then
         printf '%s\n' '\noindent Aucun vote créé sur la période demandée.\par' >>"$tex"
     fi
 
-    # --- activité de cet utilisateur, d'après le journal ---------------------
     activite=$(awk -F';' -v u="$arg" -v a="$d1" -v b="$d2" '
         $2 == u && $1 + 0 >= a + 0 && $1 + 0 <= b + 0 { c[$3]++ ; total++ }
         END { for (k in c) printf "%s\t%d\n", k, c[k]; printf "@@TOTAL\t%d\n", total + 0 }
@@ -255,7 +245,6 @@ if [ "$mode" = utilisateur ]; then
     printf '%s\n' '\bottomrule' '\end{tabular}' >>"$tex"
 fi
 
-# --- clôture du document -----------------------------------------------------
 {
     printf '\n\\vfill\n'
     printf '\\noindent{\\footnotesize Document produit par \\texttt{statvote} — %s.}\\par\n' \
